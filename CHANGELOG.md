@@ -8,6 +8,14 @@ is the companion's own (independent of SmallTide's).
 
 ### Added
 
+- Guided workflow in the Experiments panel: a persistent
+  **Compose → Freeze → Run → Inspect stepper** with done/current states,
+  a contextual “Next: …” hint and click-to-jump; the four run modes
+  (Baseline, Repeat, Sweep, Prompt variants) are now **interactive cards**
+  with planned-run badges and click-to-open options (one open at a time);
+  inspection is organized in **Runs / Replay / Compare tabs** (table rows
+  and progress chips jump to Replay, starting a job switches to Runs).
+  New typed `chat.updated` workspace event drives the stepper.
 - Job feedback everywhere: freeze button/banner feedback, a progress card
   for baseline/repeat/sweep/variant jobs (bar, counts, current step,
   elapsed, clickable run chips, live table updates, stop-after-current-run).

@@ -131,6 +131,13 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Einzeltoggles: web_search/web_fetch default an, research_request default aus (persistiert); Loop filtert Defs, Leer-Auswahl = ohne Tools + Status-Hinweis
 - [x] Verifikation: 65/65, Smoke 23 Checks, Live-UI :8080 ok
 
+## Guided Workflow: Stepper + Run-Karten + Inspect-Tabs ✅ (2026-12-18)
+
+- [x] Stepper ①Compose→②Freeze→③Run→④Inspect: Status (done/current/pending), „Next:“-Hinweis, Klick springt zum Ziel; Fortschritt via Draft-Input + neuem `chat.updated`-Event, Experiment-Auswahl, Run-Anzahl
+- [x] Vier Run-Modus-Karten (Baseline/Repeat/Sweep/Variants) mit geplanten-Lauf-Badges (live), Accordion-Optionen (nur eine offen), immer sichtbare Start-Buttons, Dimming ohne Experiment, Settings-Quellen-Hinweis im Stage-Kopf
+- [x] Freeze-Stage mit `#exp-meta` (created · N runs); Inspect-Stage mit Tabs Runs/Replay/Compare (Tab-Label mit Count, Auto-Switch: Row/Chip→Replay, Job-Start→Runs)
+- [x] Verifikation: Typecheck, 75/75 Tests, Smoke 27 Checks, Live :8080 (HTML+Bundle+Health)
+
 ## Job-Feedback + Sweep-Builder + Compare Left/Right ✅ (2026-12-18)
 
 - [x] Freeze-Feedback (Button „Freezing…“, Banner success/error, Baseline-Quelle in der Meldung); Job-Fortschrittskarte (Balken/Counts/Step/Elapsed/Chips, Live-Tabelle), Cancel-Flag im Controller + API (`/cancel`), Recorder-Callback für aktuelle Step-Anzeige

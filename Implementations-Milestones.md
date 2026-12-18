@@ -100,6 +100,45 @@
 - **`research_request` separat schaltbar:** Einzeltoggles `web_search` ✓ / `web_fetch` ✓ / `research_request` ✗ (Defaults; Auswahl persistiert in localStorage, Zeile erscheint nur bei aktivem Master-Toggle). Der Chat-Loop filtert die Tool-Definitionen entsprechend; bei leerer Auswahl wird ohne Tools gesendet und das im Status vermerkt (statt still). Der Server-Flag `--webtools` bleibt das Master-Gate.
 - **Verifikation:** Typecheck grün, 65/65 Tests, Build grün, Smoke 23 Checks (inkl. „Controls jetzt in Experiments“ + neue Toggle/Info-IDs); Live-UI auf :8080 geprüft (Server liest dist/ pro Request, kein Neustart nötig).
 
+## 2026-12-18 — Guided Workflow: Stepper, Run-Karten, Inspect-Tabs
+
+- **Auslöser:** „Lasst uns den Ansatz mit den Schritten neu überdenken —
+  interaktiveres Erlebnis, intuitiveres Interface, visuell erfassbarer
+  Workflow.“ Struktur vom Nutzer bestätigt: Stepper + Karten, Modus-Karten.
+- **Workflow-Stepper** (`#workflow-stepper`) oben im Experiments-Panel:
+  ① Compose → ② Freeze → ③ Run → ④ Inspect als Pillen mit Status
+  (done = grün, current = akzent + `aria-current`, pending = neutral),
+  kontextabhängiger „Next: …“-Hinweis (z. B. „type a prompt in the chat
+  (sending is optional)“ → „title the chat and freeze it“ → „start with
+  Baseline, then Repeat / Sweep / Variants“ → „N runs recorded — replay
+  one, or pick two to compare“ → „✓ workflow complete“). Klick auf eine
+  Stufe scrollt zum Ziel (`scrollIntoView`, Compose → Chat-Panel).
+  Fortschritt: Draft/Chat-Nachrichten (neues Typed-Event `chat.updated`
+  aus `chat.ts`, zusätzlich `input`-Listener auf dem Prompt-Feld),
+  ausgewähltes Experiment, Run-Anzahl (≥1 bzw. ≥2 für Compare).
+- **Run-Modi als vier Karten** (`.run-modes`, Auto-Fit-Grid): Baseline ▶,
+  Repeat 🔁, Sweep 📊, Prompt variants ✏ — jede mit Kurzbeschreibung,
+  **geplanter-Lauf-Badge** (1 run / N runs / „value × trials = runs“ /
+  variants count, live aktualisiert; Sweep-Badge zeigt auch „invalid
+  range“) und primärer Start-Button. Optionen klappt der Karten-Kopf auf
+  (Accordion, nur eine offen, `aria-expanded`); Start-Buttons bleiben
+  immer sichtbar im Fuß. Ohne ausgewähltes Experiment sind Karten
+  visuell gedimmt (`.unavailable`). Stage-Kopf zeigt, welche Settings
+  Repeat/Sweep/Variants nutzen (Experiment-Preset vs. Generation
+  Controls).
+- **Freeze-Stage** (`#freeze-stage`, „2 · Freeze“) bündelt Titel,
+  Freeze-Button, Experiment-Auswahl + neue Meta-Zeile (`#exp-meta`:
+  „created … · N runs“), Export/Delete.
+- **Inspect-Stage mit Tabs** (`#inspect-stage`, „4 · Inspect“): Runs
+  (Tabelle, Tab-Label mit Run-Anzahl) / Replay / Compare. Tab-Wechsel
+  automatisch: Tabellenklick und Progress-Chips → Replay; Job-Start →
+  Runs (Tabelle füllt live). Compare-Tab mit Title-Hinweis „needs at
+  least two runs“.
+- **Verifikation:** Typecheck grün, 75/75 Tests, Smoke 27 Checks (neu:
+  Stepper/Karten/Tabs im HTML, Stepper-Logik im Bundle), Live :8080 —
+  alle 17 neuen Elemente im ausgelieferten HTML, Stepper- und
+  Tab-Logik im Bundle, Health ok (Qwen4 upstream).
+
 ## 2026-12-18 — Job-Feedback/Fortschritt, Sweep-Builder, Compare Left/Right
 
 - **Feedback-Lücke geschlossen:** Freeze ohne Rückmeldung war der Auslöser. Neuer Feedback-Banner (`#exp-feedback`, success/error/info) über den Job-Buttons + Button-Zustand „Freezing…" beim Freeze (inkl. Meldung, ob Baseline aus Preset oder Controls stammt). Baseline/Repeat/Sweep/Varianten zeigen jetzt eine Fortschrittskarte: Titel/Status, Balken, `completed/total`, aktuelles Step-Label (vom Recorder-Callback `onRunCreated` in den Job geschrieben), Elapsed, klickbare Run-Chips; die Runs-Tabelle aktualisiert sich während des Jobs (laufende Rows sichtbar). **Stoppen** möglich: `POST /api/jobs/:id/cancel` setzt ein Flag — der laufende Run endet, danach stoppt der Job mit Status `cancelled` (kein hartes Abortieren mitten in der Generierung).

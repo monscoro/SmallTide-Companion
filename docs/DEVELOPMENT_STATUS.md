@@ -7,8 +7,8 @@ session start._
 ## Current milestone
 
 **M4 complete (slices 1–3); M5 next.** Repository is in a working,
-testable state: `npm run typecheck`, `npm test` (44 tests),
-`npm run build`, and `npm run smoke` (17 checks) all pass (verified
+testable state: `npm run typecheck`, `npm test` (15 files, 75 tests),
+`npm run build`, and `npm run smoke` (27 checks) all pass (verified
 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
@@ -66,6 +66,14 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
   sets a persisted baseline override used for freezing and
   repeat/sweep/variant jobs (clearable in-panel), independent of later
   control tweaks. Capabilities panel is collapsible (persisted).
+- **Guided workflow redesign (2026-12-18)**: Experiments panel restructured
+  around a visible 4-step stepper (Compose → Freeze → Run → Inspect) with
+  done/current/pending states, a contextual “Next:” hint and click-to-jump;
+  run modes became four cards (Baseline/Repeat/Sweep/Variants) with
+  planned-run badges and one-open-at-a-time option bodies; inspection
+  uses Runs / Replay / Compare tabs (table rows and job chips jump to
+  Replay, starting a job switches to Runs to watch the table fill).
+  New typed `chat.updated` event (contracts/events + chat.ts).
 - **Job feedback + sweep builder (2026-12-18)**: Freeze gives immediate
   button/banner feedback; baseline/repeat/sweep/variants show a prominent
   progress card (bar, counts, current step label, elapsed, run chips,
