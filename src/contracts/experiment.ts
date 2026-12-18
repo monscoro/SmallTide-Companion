@@ -101,11 +101,21 @@ export interface Experiment {
   runIds: string[];
 }
 
-/** A named, reusable generation-settings preset (Experiments panel). */
+/**
+ * A named, reusable generation-settings preset.
+ * Scope decides where "Apply" takes effect:
+ *  - "generation": loads into the Generation controls (chat settings).
+ *  - "experiment": becomes the experiment baseline default (used when
+ *    freezing new experiments and as job settings), independent of later
+ *    chat-control tweaks.
+ */
+export type PresetScope = "generation" | "experiment";
+
 export interface SettingsPreset {
   id: string;
   name: string;
   settings: GenerationSettings;
+  scope: PresetScope;
   /** Built-in presets ship with the app and cannot be overwritten/deleted. */
   builtin: boolean;
   createdAt: string;

@@ -20,6 +20,12 @@ export class CompanionState {
   mock = false;
   /** Server-side opt-in (--webtools). Chat tool loop only runs when true. */
   webToolsEnabled = false;
+  /**
+   * Experiment-scoped preset applied in the Experiments panel: used as the
+   * baseline for newly frozen experiments and as repeat/sweep/variant job
+   * settings until cleared. Undefined = fall back to Generation controls.
+   */
+  experimentBaseline?: { name: string; settings: GenerationSettings };
   messages: UiChatMessage[] = [];
   selectedExperimentId?: string;
   selectedRunId?: string;

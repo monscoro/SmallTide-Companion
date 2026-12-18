@@ -17,6 +17,7 @@ import {
   type ExperimentExport,
   type ExperimentRun,
   type FrozenInput,
+  type PresetScope,
   type SettingsPreset,
 } from "../contracts/experiment.js";
 import type { GenerationSettings } from "../contracts/engine.js";
@@ -28,49 +29,82 @@ interface StoreDocument {
   presets: SettingsPreset[];
 }
 
+const BUILTIN_AT = "2026-12-18T00:00:00.000Z";
+
 /** Built-in presets (read-only; copy via "save as" under your own name). */
 export const BUILTIN_PRESETS: SettingsPreset[] = [
   {
     id: "builtin-balanced",
     name: "Balanced (0.6)",
     settings: { temperature: 0.6, topP: 0.95, maxTokens: 2048 },
+    scope: "generation",
     builtin: true,
-    createdAt: "2026-12-18T00:00:00.000Z",
+    createdAt: BUILTIN_AT,
   },
   {
     id: "builtin-greedy",
     name: "Greedy (temperature 0)",
     settings: { temperature: 0, maxTokens: 2048 },
+    scope: "generation",
     builtin: true,
-    createdAt: "2026-12-18T00:00:00.000Z",
+    createdAt: BUILTIN_AT,
   },
   {
     id: "builtin-precise",
     name: "Precise (0.2)",
     settings: { temperature: 0.2, topP: 0.9, maxTokens: 2048 },
+    scope: "generation",
     builtin: true,
-    createdAt: "2026-12-18T00:00:00.000Z",
+    createdAt: BUILTIN_AT,
   },
   {
     id: "builtin-creative",
     name: "Creative (1.0)",
     settings: { temperature: 1.0, topP: 0.95, maxTokens: 2048 },
+    scope: "generation",
     builtin: true,
-    createdAt: "2026-12-18T00:00:00.000Z",
+    createdAt: BUILTIN_AT,
   },
   {
     id: "builtin-long-reasoning",
     name: "Long reasoning (budget 4096)",
     settings: { temperature: 0.7, thinkingTemperature: 1.0, reasoningBudget: 4096, maxTokens: 8192 },
+    scope: "generation",
     builtin: true,
-    createdAt: "2026-12-18T00:00:00.000Z",
+    createdAt: BUILTIN_AT,
   },
   {
     id: "builtin-seeded",
     name: "Seeded repeat (seed 42)*",
     settings: { temperature: 0.6, seed: 42, maxTokens: 2048 },
+    scope: "generation",
     builtin: true,
-    createdAt: "2026-12-18T00:00:00.000Z",
+    createdAt: BUILTIN_AT,
+  },
+  // Experiment-scoped built-ins: applied as the freeze/job baseline.
+  {
+    id: "builtin-exp-baseline",
+    name: "Experiment baseline (0.6)",
+    settings: { temperature: 0.6, topP: 0.95, maxTokens: 4096 },
+    scope: "experiment",
+    builtin: true,
+    createdAt: BUILTIN_AT,
+  },
+  {
+    id: "builtin-exp-variance",
+    name: "Variance study (seeded)*",
+    settings: { temperature: 0.6, seed: 42, maxTokens: 4096 },
+    scope: "experiment",
+    builtin: true,
+    createdAt: BUILTIN_AT,
+  },
+  {
+    id: "builtin-exp-sweep",
+    name: "Sweep-ready (0.2 baseline)",
+    settings: { temperature: 0.2, topP: 0.9, maxTokens: 4096 },
+    scope: "experiment",
+    builtin: true,
+    createdAt: BUILTIN_AT,
   },
 ];
 
@@ -93,9 +127,22 @@ export class JsonExperimentStore {
         if (!Array.isArray(parsed.experiments) || !Array.isArray(parsed.runs)) {
           throw new Error("store file has unexpected shape");
         }
-        // Migration: stores created before presets existed gain the built-ins.
+        // Migration: stores created before presets (or before later
+        // built-ins/scopes) existed gain any missing built-ins; presets
+        // without a scope are generation-scoped.
         if (!Array.isArray(parsed.presets)) {
           parsed.presets = structuredClone(BUILTIN_PRESETS);
+        } else {
+          for (const preset of parsed.presets) {
+            if (preset.scope !== "experiment" && preset.scope !== "generation") {
+              preset.scope = "generation";
+            }
+          }
+          for (const builtin of BUILTIN_PRESETS) {
+            if (!parsed.presets.some((p) => p.id === builtin.id)) {
+              parsed.presets.push(structuredClone(builtin));
+            }
+          }
         }
         this.#doc = parsed;
       } catch (err) {
@@ -214,7 +261,11 @@ export class JsonExperimentStore {
     return presets.map((p) => structuredClone(p));
   }
 
-  async createPreset(name: string, settings: GenerationSettings): Promise<SettingsPreset> {
+  async createPreset(
+    name: string,
+    settings: GenerationSettings,
+    scope: PresetScope = "generation",
+  ): Promise<SettingsPreset> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Preset name must not be empty");
     const doc = await this.#load();
@@ -225,6 +276,7 @@ export class JsonExperimentStore {
       id: randomUUID(),
       name: trimmed,
       settings: { ...settings },
+      scope,
       builtin: false,
       createdAt: new Date().toISOString(),
     };

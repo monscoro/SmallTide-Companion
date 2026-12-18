@@ -130,7 +130,18 @@
       </section>
 
       <section class="panel" id="controls-panel">
-        <h2>Generation controls <span class="hint">per-request, capability-gated</span></h2>
+        <div class="panel-head">
+          <h2>Generation controls <span class="hint">per-request, capability-gated</span></h2>
+          <button id="gen-presets-toggle" type="button" title="Collapse presets bar" aria-expanded="true">▾ presets</button>
+        </div>
+        <div class="row" id="gen-presets-bar">
+          <span class="hint">Presets:</span>
+          <select id="gen-preset-select" aria-label="Generation preset"></select>
+          <button id="gen-preset-apply" type="button">Apply</button>
+          <input id="gen-preset-name" type="text" size="18" placeholder="Save current as…" />
+          <button id="gen-preset-save" type="button">Save</button>
+          <span id="gen-preset-status" class="status-text"></span>
+        </div>
         <div id="generation-controls" class="controls-grid"></div>
         <p class="hint" id="controls-note">Empty field = server default. Unsupported parameters are disabled per engine profile; they are never silently submitted.</p>
         <div id="runtime-state" class="status-text"></div>
@@ -140,21 +151,34 @@
         <h2>Experiments <span class="hint">operational core — recorded experiments are the primary data object</span></h2>
         <div class="experiments-layout">
         <aside id="presets-panel" class="presets-panel">
-          <h3>Settings presets</h3>
-          <ul id="preset-list" class="preset-list"></ul>
-          <input id="preset-name" type="text" size="24" placeholder="Name for a new preset" />
-          <div class="row">
-            <button id="preset-apply-btn" type="button" disabled>Apply</button>
-            <button id="preset-save-btn" type="button">Save current</button>
+          <div class="presets-head">
+            <h3>Settings presets</h3>
+            <button id="presets-collapse-btn" type="button" title="Collapse presets" aria-expanded="true">▾</button>
           </div>
-          <div class="row">
-            <button id="preset-update-btn" type="button" disabled>Update selected</button>
-            <button id="preset-delete-btn" type="button" disabled>Delete</button>
+          <div id="presets-body">
+            <div class="tabs" role="tablist" aria-label="Preset scope">
+              <button id="preset-tab-generation" type="button" class="tab active">Generation</button>
+              <button id="preset-tab-experiment" type="button" class="tab">Experiments</button>
+            </div>
+            <ul id="preset-list" class="preset-list"></ul>
+            <input id="preset-name" type="text" size="24" placeholder="Name for a new preset" />
+            <div class="row">
+              <button id="preset-apply-btn" type="button" disabled>Apply</button>
+              <button id="preset-save-btn" type="button">Save current</button>
+            </div>
+            <div class="row">
+              <button id="preset-update-btn" type="button" disabled>Update selected</button>
+              <button id="preset-delete-btn" type="button" disabled>Delete</button>
+            </div>
+            <div id="preset-status" class="status-text"></div>
+            <p class="hint" id="preset-scope-hint">Generation presets load into the Generation controls (chat). Built-ins are read-only — modify them via “Save current” under your own name. *Seed is honoured by Qwen4 only.</p>
           </div>
-          <div id="preset-status" class="status-text"></div>
-          <p class="hint">Apply loads a preset into the Generation controls above (used by chat and newly frozen experiments). Built-ins are read-only — modify them via “Save current” under your own name. *Seed is honoured by Qwen4 only.</p>
         </aside>
         <div class="experiments-main">
+        <div class="row" id="exp-baseline-row" hidden>
+          <span id="exp-baseline-info" class="status-text"></span>
+          <button id="exp-baseline-clear" type="button">Clear experiment preset</button>
+        </div>
         <div class="row">
           <input id="exp-title" type="text" placeholder="Experiment title" size="28" />
           <button id="exp-freeze-btn" type="button">Freeze current chat as experiment</button>
@@ -203,9 +227,14 @@
       </section>
 
       <section class="panel wide" id="capabilities-panel">
-        <h2>Capabilities &amp; compatibility <span class="hint">verified facts, not assumptions</span></h2>
-        <div id="capabilities-summary" class="status-text"></div>
-        <table id="capabilities-table" class="runs-table"></table>
+        <div class="panel-head">
+          <h2>Capabilities &amp; compatibility <span class="hint">verified facts, not assumptions</span></h2>
+          <button id="capabilities-toggle" type="button" title="Collapse capabilities" aria-expanded="true">▾</button>
+        </div>
+        <div id="capabilities-body">
+          <div id="capabilities-summary" class="status-text"></div>
+          <table id="capabilities-table" class="runs-table"></table>
+        </div>
       </section>
     </main>
 

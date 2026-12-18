@@ -50,8 +50,8 @@ export const api = {
   promptVariants: (expId: string, variants: unknown[]) =>
     sendJson<Record<string, unknown>>(`/api/experiments/${expId}/prompt-variants`, "POST", { variants }),
   listPresets: () => getJson<Array<Record<string, unknown>>>("/api/presets"),
-  createPreset: (name: string, settings: Record<string, unknown>) =>
-    sendJson<Record<string, unknown>>("/api/presets", "POST", { name, settings }),
+  createPreset: (name: string, settings: Record<string, unknown>, scope: "generation" | "experiment" = "generation") =>
+    sendJson<Record<string, unknown>>("/api/presets", "POST", { name, settings, scope }),
   updatePreset: (id: string, settings: Record<string, unknown>) =>
     sendJson<Record<string, unknown>>(`/api/presets/${id}`, "PUT", { settings }),
   deletePreset: (id: string) => sendJson(`/api/presets/${id}`, "DELETE"),

@@ -423,6 +423,7 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
             const preset = await store.createPreset(
               typeof body.name === "string" ? body.name : "",
               (body.settings ?? {}) as GenerationSettings,
+              body.scope === "experiment" ? "experiment" : "generation",
             );
             sendJson(res, 201, preset);
           } catch (err) {

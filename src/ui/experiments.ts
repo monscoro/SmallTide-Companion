@@ -229,15 +229,52 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     id: string;
     name: string;
     settings: GenerationSettings;
+    scope?: "generation" | "experiment";
     builtin: boolean;
   }
   let presets: PresetShape[] = [];
   let selectedPresetId: string | undefined;
+  let presetScope: "generation" | "experiment" =
+    localStorage.getItem("stc.presetScope") === "experiment" ? "experiment" : "generation";
+
+  const scopeOf = (p: PresetShape): "generation" | "experiment" =>
+    p.scope === "experiment" ? "experiment" : "generation";
+
+  // Experiment baseline override (Experiments-tab presets): freeze + jobs
+  // use this instead of the live Generation controls until cleared.
+  const jobSettings = (): GenerationSettings =>
+    state.experimentBaseline?.settings ?? collectSettings();
+
+  function updateExpBaselineInfo(): void {
+    const row = el("exp-baseline-row");
+    const info = el("exp-baseline-info");
+    const active = state.experimentBaseline;
+    row.hidden = !active;
+    if (active) {
+      info.textContent =
+        `Experiment default settings: “${active.name}” — used as freeze baseline and for repeat/sweep/variant jobs, independent of Generation-control tweaks.`;
+    }
+  }
+  try {
+    const stored = localStorage.getItem("stc.experimentBaseline");
+    if (stored) {
+      state.experimentBaseline = JSON.parse(stored) as { name: string; settings: GenerationSettings };
+    }
+  } catch {
+    state.experimentBaseline = undefined;
+  }
+  updateExpBaselineInfo();
+  el<HTMLButtonElement>("exp-baseline-clear").addEventListener("click", () => {
+    state.experimentBaseline = undefined;
+    localStorage.removeItem("stc.experimentBaseline");
+    updateExpBaselineInfo();
+    el("preset-status").textContent = "Experiment preset cleared — jobs/freeze use the Generation controls again.";
+  });
 
   function renderPresets(): void {
     const list = el("preset-list");
     list.replaceChildren();
-    for (const preset of presets) {
+    for (const preset of presets.filter((p) => scopeOf(p) === presetScope)) {
       const li = document.createElement("li");
       const btn = document.createElement("button");
       btn.type = "button";
@@ -257,7 +294,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       li.append(btn);
       list.append(li);
     }
-    const selected = presets.find((p) => p.id === selectedPresetId);
+    const selected = presets.find((p) => p.id === selectedPresetId && scopeOf(p) === presetScope);
     el<HTMLButtonElement>("preset-apply-btn").disabled = !selected;
     el<HTMLButtonElement>("preset-update-btn").disabled = !selected || selected.builtin;
     el<HTMLButtonElement>("preset-delete-btn").disabled = !selected || selected.builtin;
@@ -276,11 +313,53 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     renderPresets();
   }
 
+  // Scope tabs + collapse (state persisted in localStorage).
+  function renderPresetTabs(): void {
+    el<HTMLButtonElement>("preset-tab-generation").classList.toggle("active", presetScope === "generation");
+    el<HTMLButtonElement>("preset-tab-experiment").classList.toggle("active", presetScope === "experiment");
+    el("preset-scope-hint").textContent =
+      presetScope === "generation"
+        ? "Generation presets load into the Generation controls (chat). Built-ins are read-only — modify them via “Save current” under your own name. *Seed is honoured by Qwen4 only."
+        : "Experiment presets become the default baseline for freezing new experiments and for repeat/sweep/variant jobs — independent of later Generation-control tweaks. *Seed is honoured by Qwen4 only.";
+  }
+  function setPresetScope(scope: "generation" | "experiment"): void {
+    presetScope = scope;
+    localStorage.setItem("stc.presetScope", scope);
+    selectedPresetId = undefined;
+    renderPresetTabs();
+    renderPresets();
+  }
+  el<HTMLButtonElement>("preset-tab-generation").addEventListener("click", () => setPresetScope("generation"));
+  el<HTMLButtonElement>("preset-tab-experiment").addEventListener("click", () => setPresetScope("experiment"));
+  renderPresetTabs();
+
+  const presetsBody = el("presets-body");
+  const presetsLayout = document.querySelector(".experiments-layout");
+  const collapseBtn = el<HTMLButtonElement>("presets-collapse-btn");
+  function applyPresetsOpen(open: boolean): void {
+    presetsBody.hidden = !open;
+    collapseBtn.textContent = open ? "▾" : "▸";
+    collapseBtn.setAttribute("aria-expanded", String(open));
+    presetsLayout?.classList.toggle("presets-collapsed", !open);
+    localStorage.setItem("stc.presetsOpen", String(open));
+  }
+  applyPresetsOpen(localStorage.getItem("stc.presetsOpen") !== "false");
+  collapseBtn.addEventListener("click", () => {
+    applyPresetsOpen(presetsBody.hidden);
+  });
+
   el<HTMLButtonElement>("preset-apply-btn").addEventListener("click", () => {
     const preset = presets.find((p) => p.id === selectedPresetId);
     if (!preset) return;
     applyPresetSettings(preset.settings);
-    el("preset-status").textContent = `Applied “${preset.name}” to the Generation controls above. Unsupported fields for the current engine stay disabled at send time.`;
+    if (presetScope === "experiment") {
+      state.experimentBaseline = { name: preset.name, settings: { ...preset.settings } };
+      localStorage.setItem("stc.experimentBaseline", JSON.stringify(state.experimentBaseline));
+      updateExpBaselineInfo();
+      el("preset-status").textContent = `“${preset.name}” is now the experiment default baseline (also loaded into the controls for visibility). Freeze + repeat/sweep/variant jobs will use it until cleared.`;
+    } else {
+      el("preset-status").textContent = `Applied “${preset.name}” to the Generation controls above. Unsupported fields for the current engine stay disabled at send time.`;
+    }
   });
   el<HTMLButtonElement>("preset-save-btn").addEventListener("click", async () => {
     const name = el<HTMLInputElement>("preset-name").value.trim();
@@ -289,10 +368,14 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       return;
     }
     try {
-      const created = (await api.createPreset(name, collectSettings() as AnyRecord)) as unknown as PresetShape;
+      const created = (await api.createPreset(
+        name,
+        collectSettings() as AnyRecord,
+        presetScope,
+      )) as unknown as PresetShape;
       selectedPresetId = created.id;
       await loadPresets();
-      el("preset-status").textContent = `Saved preset “${created.name}”.`;
+      el("preset-status").textContent = `Saved ${presetScope} preset “${created.name}”.`;
     } catch (err) {
       el("preset-status").textContent = `save failed: ${(err as Error).message}`;
     }
@@ -329,7 +412,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       title,
       systemPrompt,
       messages: state.messages.map((m) => ({ role: m.role, content: m.content })),
-      settings: collectSettings(),
+      settings: jobSettings(),
       variedVariables: [],
     }).catch((err) => {
       jobStatus.textContent = `freeze failed: ${(err as Error).message}`;
@@ -361,7 +444,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     const id = guard();
     if (!id) return;
     const count = Math.max(1, Number(el<HTMLInputElement>("repeat-count").value) || 1);
-    startJob(await api.repeat(id, { count, settings: collectSettings() }));
+    startJob(await api.repeat(id, { count, settings: jobSettings() }));
   });
   el<HTMLButtonElement>("run-sweep-btn").addEventListener("click", async () => {
     const id = guard();
@@ -376,7 +459,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       return;
     }
     const trials = Math.max(1, Number(el<HTMLInputElement>("sweep-trials").value) || 1);
-    startJob(await api.sweep(id, { param, values, trialsPerSetting: trials, settings: collectSettings() }));
+    startJob(await api.sweep(id, { param, values, trialsPerSetting: trials, settings: jobSettings() }));
   });
   el<HTMLButtonElement>("variant-add-btn").addEventListener("click", () => {
     const append = el<HTMLInputElement>("variant-append").value.trim();
@@ -394,7 +477,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     const queued = [...variants];
     variants.length = 0;
     renderVariantList();
-    startJob(await api.promptVariants(id, queued));
+    startJob(await api.promptVariants(id, queued.map((v) => ({ ...v, settings: jobSettings() }))));
   });
   el<HTMLButtonElement>("exp-delete-btn").addEventListener("click", async () => {
     const id = guard();

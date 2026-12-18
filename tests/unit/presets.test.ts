@@ -19,6 +19,17 @@ describe("settings presets", () => {
     const presets = await store.listPresets();
     expect(presets.map((p) => p.id)).toEqual(BUILTIN_PRESETS.map((p) => p.id));
     expect(presets.every((p) => p.builtin)).toBe(true);
+    expect(presets.filter((p) => p.scope === "generation").length).toBeGreaterThan(0);
+    expect(presets.filter((p) => p.scope === "experiment").length).toBeGreaterThan(0);
+  });
+
+  it("stores the scope on creation (default generation)", async () => {
+    const exp = await store.createPreset("Scoped exp", { temperature: 0.2 }, "experiment");
+    expect(exp.scope).toBe("experiment");
+    const gen = await store.createPreset("Scoped gen", { temperature: 0.2 });
+    expect(gen.scope).toBe("generation");
+    await store.deletePreset(exp.id);
+    await store.deletePreset(gen.id);
   });
 
   it("creates, updates and deletes own presets; rejects duplicates", async () => {

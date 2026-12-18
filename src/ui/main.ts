@@ -1,7 +1,7 @@
 import "./style.css";
 import { api } from "./api.js";
 import { initChat } from "./chat.js";
-import { applyCapabilities, renderControls } from "./controls.js";
+import { applyCapabilities, initGenerationPresets, renderControls } from "./controls.js";
 import { initExperiments } from "./experiments.js";
 import { initExpertMap } from "./expertmap.js";
 import { CompanionState, el, escapeHtml } from "./state.js";
@@ -95,8 +95,24 @@ async function refreshConnection(): Promise<void> {
   }
 }
 
+function initCapabilitiesToggle(): void {
+  const body = el("capabilities-body");
+  const btn = el<HTMLButtonElement>("capabilities-toggle");
+  const apply = (open: boolean) => {
+    body.hidden = !open;
+    btn.textContent = open ? "▾" : "▸";
+    btn.setAttribute("aria-expanded", String(open));
+    btn.title = open ? "Collapse capabilities" : "Expand capabilities";
+    localStorage.setItem("stc.capabilitiesOpen", String(open));
+  };
+  apply(localStorage.getItem("stc.capabilitiesOpen") !== "false");
+  btn.addEventListener("click", () => apply(body.hidden));
+}
+
 function init(): void {
   renderControls();
+  initGenerationPresets(appState);
+  initCapabilitiesToggle();
   const experiments = initExperiments(appState);
   initChat(appState, { onRunsChanged: () => void experiments.refreshExperiments() });
   initExpertMap(appState);

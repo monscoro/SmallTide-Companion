@@ -47,6 +47,7 @@ try {
   check("timeline compare controls present (M4-2)", ui.includes("expert-compare-select") && ui.includes("expert-compare-view") && ui.includes("Difference map"));
   check("output alignment controls present (M4-3)", ui.includes("expert-align-toggle"));
   check("webtools toggle + presets sidebar present", ui.includes("webtools-toggle") && ui.includes("preset-list"));
+  check("preset scope tabs + generation preset bar + capabilities toggle present", ui.includes("preset-tab-generation") && ui.includes("preset-tab-experiment") && ui.includes("gen-preset-select") && ui.includes("capabilities-toggle"));
   const toolsInfo = await (await fetch(`${BASE}/api/tools`)).json();
   check("web tools disabled by default (mock, no --webtools)", toolsInfo.enabled === false);
   const toolsExec = await fetch(`${BASE}/api/tools/execute`, {

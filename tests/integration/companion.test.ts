@@ -258,11 +258,12 @@ describe("companion API against mock SmallTide upstream", () => {
     const createRes = await fetch(`${base}/api/presets`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Integration preset", settings: { temperature: 0.3 } }),
+      body: JSON.stringify({ name: "Integration preset", settings: { temperature: 0.3 }, scope: "experiment" }),
     });
     expect(createRes.status).toBe(201);
-    const mine = (await createRes.json()) as { id: string; settings: { temperature: number } };
+    const mine = (await createRes.json()) as { id: string; scope: string; settings: { temperature: number } };
     expect(mine.settings.temperature).toBe(0.3);
+    expect(mine.scope).toBe("experiment");
 
     const updBuiltin = await fetch(`${base}/api/presets/builtin-balanced`, {
       method: "PUT",
