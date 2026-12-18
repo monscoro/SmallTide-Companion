@@ -121,12 +121,16 @@ upstream gaps & proposals: [`docs/upstream/UPSTREAM_GAPS.md`](docs/upstream/UPST
 npm start -- --webtools        # or STC_WEB_TOOLS=1
 ```
 
-With the flag set, the chat panel shows a “web research tools” toggle.
-When on, the companion offers the model three function tools
-(`web_search` via DuckDuckGo HTML, `web_fetch` for public pages → text,
-`research_request` for Wikipedia/arXiv/HackerNews), executes calls
-server-side, and loops results back until the model answers (tool
-activity is shown in the chat). Live-verified against Qwen4 tool-calling.
+With the flag set, the chat panel shows a “web research tools” toggle
+plus per-tool switches (`web_search` and `web_fetch` on by default,
+`research_request` — Wikipedia/arXiv/HackerNews — off by default since
+search+fetch usually suffice; hover any tool name for its help text).
+When on, the companion offers the *selected* tools to the model,
+executes calls server-side, and loops results back until the model
+answers (tool activity is shown in the chat). The Generation controls
+live at the top of the Experiments panel (they double as experiment
+baselines; the chat links down to them). Live-verified against Qwen4
+tool-calling.
 
 Guardrails: disabled by default; http(s) public URLs only (private,
 loopback, link-local and mixed-resolution hosts refused; redirects not

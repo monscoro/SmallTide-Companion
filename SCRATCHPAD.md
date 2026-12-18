@@ -124,6 +124,13 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Capabilities-Panel einklappbar (Toggle, localStorage)
 - [x] Verifikation: 65/65 Tests, Smoke 22, Live :8080 — 9 Presets (6+3), scoped CRUD auf echtem Store ok
 
+## Layout + WebTools-UX ✅ (2026-12-18)
+
+- [x] Generation Controls als Innenpanel zuoberst in den Experiments-Bereich verschoben (IDs stabil, Chat-Link „generation settings ↓“)
+- [x] WebTools-Infoabsatz + Mouse-over-Titel pro Tool
+- [x] Einzeltoggles: web_search/web_fetch default an, research_request default aus (persistiert); Loop filtert Defs, Leer-Auswahl = ohne Tools + Status-Hinweis
+- [x] Verifikation: 65/65, Smoke 23 Checks, Live-UI :8080 ok
+
 ## Nächste Schritte
 
 - [ ] **M5 Slice 1**: Routing-Feature-Extraktion (Layer×Expert-Frequenzen/Shares, Diversität, Co-Occurrence aus Recordings) als reines Analysis-Modul + Tests gegen Live-/Mock-Fixtures

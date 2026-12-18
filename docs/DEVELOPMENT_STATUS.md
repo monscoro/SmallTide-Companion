@@ -66,6 +66,12 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
   sets a persisted baseline override used for freezing and
   repeat/sweep/variant jobs (clearable in-panel), independent of later
   control tweaks. Capabilities panel is collapsible (persisted).
+- **Layout + webtools UX polish (2026-12-18)**: Generation Controls moved
+  into the Experiments panel (same settings serve chat + experiments; chat
+  links down). Webtools gained an on-page info text with hover titles per
+  tool and per-tool toggles (`research_request` separately switchable,
+  default off; `web_search`/`web_fetch` default on; selections persisted;
+  empty selection sends without tools and says so).
 
 ## Incomplete functionality
 

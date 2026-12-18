@@ -8,6 +8,11 @@ is the companion's own (independent of SmallTide's).
 
 ### Added
 
+- Generation Controls moved into the Experiments panel (they are the
+  experiment settings; the chat links down to them). Web research tools
+  gained visible helper text (hover titles per tool) and per-tool toggles
+  (`web_search`/`web_fetch` default on, `research_request` default off),
+  persisted in the browser.
 - Generation Controls expanded: reasoning budget (Qwen4), cache-prompt
   toggle and stop sequences — all capability-gated like the existing fields
   (unsupported values are never sent upstream).

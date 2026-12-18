@@ -93,6 +93,13 @@
 - **Zwei Preset-Scopes:** `SettingsPreset.scope: generation|experiment` (Migration: Alt-Einträge → generation; fehlende Built-ins werden beim Laden ergänzt — Live-Store erhielt die 3 neuen Experiment-Built-ins automatisch, Gesamt jetzt 9). Generation-Tab wirkt auf die Controls (zusätzlich eigene Preset-Bar im Generation-Controls-Panel mit Apply/Save); Experiments-Tab setzt einen persistierten **Baseline-Override** (`state.experimentBaseline`, localStorage), den Freeze sowie Repeat/Sweep/Varianten als Settings nutzen — entkoppelt von späteren Control-Tweaks, mit sichtbarer Anzeige + Clear-Button im Panel. Das Baseline-Endpoint selbst bleibt unverändert (server-seitig gefrorene Settings).
 - **Verifikation:** Typecheck grün, 65/65 Tests (Scope-Assertions in Store/Integration), Smoke 22 Checks inkl. neuer UI-Elemente, Live-Probe auf :8080: UI-Elemente vorhanden, Presets-API liefert 6 generation + 3 experiment Built-ins, scoped Create/Delete auf dem echten Store ok (Test-Preset wieder entfernt). Companion läuft neu auf :8080 (`--webtools`).
 
+## 2026-12-18 — Layout: Controls in Experiments; WebTools-Info + Einzelschalter
+
+- **Generation Controls in den Experiments-Bereich verschoben** (als Innenpanel an dessen Anfang; IDs unverändert, JS unberührt): konsequent, weil dieselben Regler Chat-Settings und Experiment-Baselines/Sweep-Werte liefern. Workspace-Grid entsprechend angepasst, Chat verlinkt zu „generation settings ↓“ im Experiments-Panel.
+- **WebTools-Hilfe wie auf der alten Chat-Seite:** sichtbarer Infoabsatz im Chat (nur bei `--webtools`) + Mouse-over-Titeltexte pro Tool (Zweck jeder Funktion) am Toggle selbst.
+- **`research_request` separat schaltbar:** Einzeltoggles `web_search` ✓ / `web_fetch` ✓ / `research_request` ✗ (Defaults; Auswahl persistiert in localStorage, Zeile erscheint nur bei aktivem Master-Toggle). Der Chat-Loop filtert die Tool-Definitionen entsprechend; bei leerer Auswahl wird ohne Tools gesendet und das im Status vermerkt (statt still). Der Server-Flag `--webtools` bleibt das Master-Gate.
+- **Verifikation:** Typecheck grün, 65/65 Tests, Build grün, Smoke 23 Checks (inkl. „Controls jetzt in Experiments“ + neue Toggle/Info-IDs); Live-UI auf :8080 geprüft (Server liest dist/ pro Request, kein Neustart nötig).
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |
