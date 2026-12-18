@@ -145,6 +145,14 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M4 abgeschlossen, M5 Slice 1 abgeschlosse
 - [x] Compare: A links / B rechts, Sync-Scroll (proportional), Wort-Diff-Highlight (LCS, `analysis/diff.ts` + Tests, Größen-Fallback), Reasoning-Details je Seite
 - [x] Verifikation: 75/75 Tests, Smoke 24, Live :8080 (Cancel-404, Sweep-400s, Compare im Bundle)
 
+## Upstream-Absturz Issue #18 ✅ (2026-12-18)
+
+- [x] Daten geprüft: alle 14 Läufe vom alten Boot intakt (kein failed/restart-Flag) → nichts beschädigt
+- [x] Job-Bug behoben: fehlgeschlagener Lauf beendet den Job (`failed`, bei Stopp `cancelled`) statt als erledigt weiterzulaufen; Test mit injiziertem Upstream-Fehler (rot → grün)
+- [x] Verbindungsanzeige prüft alle 10 s; Boot-Wechsel wird in der Expert-Map gemeldet
+- [x] Verifikation: 96/96 Tests, Smoke 28, Live-Bundle :8080
+- [ ] Ehrliche Grenze: roter Header / Boot-Meldung nicht im echten Browser durchgespielt (keine Browser-Automation)
+
 ## M5 Slice 1 — Routing-Feature-Extraktion ✅ (2026-12-18)
 
 - [x] `src/analysis/features.ts` (pur): Shares je Zelle, Layer-Diversität, Co-Occurrence, Missed-Picks, `windowComplete`; `routingVector` (gemeinsames Grid), `routingSimilarity` (Cosine, Layer-TV, Jaccard)

@@ -100,6 +100,35 @@
 - **`research_request` separat schaltbar:** Einzeltoggles `web_search` ✓ / `web_fetch` ✓ / `research_request` ✗ (Defaults; Auswahl persistiert in localStorage, Zeile erscheint nur bei aktivem Master-Toggle). Der Chat-Loop filtert die Tool-Definitionen entsprechend; bei leerer Auswahl wird ohne Tools gesendet und das im Status vermerkt (statt still). Der Server-Flag `--webtools` bleibt das Master-Gate.
 - **Verifikation:** Typecheck grün, 65/65 Tests, Build grün, Smoke 23 Checks (inkl. „Controls jetzt in Experiments“ + neue Toggle/Info-IDs); Live-UI auf :8080 geprüft (Server liest dist/ pro Request, kein Neustart nötig).
 
+## 2026-12-18 — Upstream-Absturz (Issue #18): Prüfung + Job-/Verbindungs-Fix
+
+- **Auslöser:** SmallTide stürzte ab (HIP 719 / GPU-Kontextverlust, Issue
+  raspy135/SmallTide#18) und wurde neu gestartet. Upstream läuft danach mit
+  neuem Boot (`1797585521057` → `1797591603037`), Routen-Zähler bei 0.
+- **Daten geprüft:** Alle 14 aufgezeichneten Läufe stammen vom alten Boot,
+  sind abgeschlossen, keiner fehlgeschlagen oder als vermuteter Neustart
+  markiert → keine Messung beschädigt. (Der letzte Lauf mit 2 Lücken war
+  schon vorher als `partially_observed` markiert.)
+- **Gefundener Bug (Job):** Der Recorder speichert einen fehlgeschlagenen
+  Lauf und gibt ihn zurück, statt zu werfen. Der Controller zählte ihn als
+  erledigt (`completed++`) und startete den nächsten Schritt → ein Repeat
+  gegen einen toten Server hätte alle Schritte abgefeuert und am Ende
+  „completed" gemeldet. Erst mit Fehler-Injektion im Fake-Upstream als
+  Test reproduziert (rot: erwartet „failed", erhalten „completed"), dann
+  behoben: Erster nicht abgeschlossener Lauf beendet den Job als `failed`
+  (bzw. `cancelled` bei Stopp-Anforderung) mit Lauf-Label + Fehler; keine
+  weiteren Schritte. Abschluss setzt nur noch `running → completed`.
+- **Oberfläche:** Verbindungsanzeige prüft alle 10 s nach (vorher nur bei
+  Connect/Refresh) → abgestürzter Server wird im Header rot, ohne manuelles
+  Zutun. Ein Boot-Wechsel zeigt jetzt eine explizite Meldung in der
+  Expert-Map („engine restarted: boot alt → neu · live counters reset
+  (recorded runs are unaffected)") statt stillem Zurücksetzen der Zähler.
+- **Verifikation:** 96/96 Tests (inkl. neuem Job-Fehler-Test), Smoke 28,
+  Build, Typecheck; Live :8080 Bundle-Check (`setInterval(...,1e4)` und
+  Boot-Meldung im minifizierten Bundle). Der rote Header wurde nicht in
+  einem echten Browser durchgespielt (keine Browser-Automation hier) — nur
+  als Bundle + Serverpfad verifiziert.
+
 ## 2026-12-18 — M5 Slice 1: Routing-Feature-Extraktion (pur) + API
 
 - **Umfang (Arbeitsplan):** reines Analyse-Modul + Tests gegen Live- und

@@ -8,7 +8,7 @@ session start._
 
 **M4 complete (slices 1–3); M5 slice 1 complete, slice 2 next.** Repository
 is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
-95 tests), `npm run build`, and `npm run smoke` (28 checks) all pass
+96 tests), `npm run build`, and `npm run smoke` (28 checks) all pass
 (verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
@@ -66,6 +66,19 @@ is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
   sets a persisted baseline override used for freezing and
   repeat/sweep/variant jobs (clearable in-panel), independent of later
   control tweaks. Capabilities panel is collapsible (persisted).
+- **Upstream crash resilience (2026-12-18, issue #18)**: after a SmallTide
+  crash (HIP 719, GPU context lost) and restart, checked what it means for
+  the companion. *Data:* all 14 recorded runs come from the pre-crash boot,
+  are completed, and none is flagged failed or suspected-restart — no
+  measurement was damaged. *Bug found + fixed:* a job counted failed runs
+  as done and reported `completed` at the end (it would have fired every
+  remaining step at the dead upstream); now the first failed run ends the
+  job as `failed` (or `cancelled` when stop was requested) with label +
+  error, proven red→green by an integration test with an injected 500.
+  *UI:* the connection indicator re-checks every 10 s, and a changed
+  upstream `boot` shows an "engine restarted" note in the expert-map panel.
+  *Verification:* mock-integration (test), bundle-check live on :8080; the
+  header turning red was not exercised in a real browser (no automation).
 - **M5 slice 1 — routing feature extraction (2026-12-18)**: pure module
   `src/analysis/features.ts` — per-cell mean routing shares, per-layer
   coverage/entropy, within-layer co-occurrence (Jaccard), missed picks,
@@ -163,14 +176,15 @@ is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 16 files, **95 tests pass** (unit: SSE incl. tool_calls,
+- `npm test` — 16 files, **96 tests pass** (unit: SSE incl. tool_calls,
   normalization, collector, analysis, timeline/compare/alignment helpers,
   routing features (hand-built, mock engine, live Qwen4 fixture),
   sweep ranges, word diff,
   wire-settings gating per profile, webtools SSRF/parsing/execution with
   fake fetch, store, recorder terminal-merge + segments, presets;
   integration: companion ↔ mock upstream incl. recording,
-  replay-no-inference, routing features, repeat job, compare, export,
+  replay-no-inference, routing features, repeat job, job failure stops
+  the job, compare, export,
   preset CRUD, tools-disabled 403, origin guard).
 - `npm run build` — pass (tsc + Vite).
 - `npm run smoke` — 28/28 PASS against `--mock` (incl. timeline/compare/

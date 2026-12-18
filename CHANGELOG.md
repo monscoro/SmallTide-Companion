@@ -82,6 +82,18 @@ is the companion's own (independent of SmallTide's).
 
 ### Fixed
 
+- A job (repeat / sweep / prompt variants) no longer reports `completed`
+  when its runs failed. The recorder records a failed run and returns it
+  instead of throwing, so the controller used to count it as done and keep
+  firing steps at a dead upstream (e.g. after a SmallTide crash, issue
+  #18). Now the first non-completed run ends the job as `failed` (or
+  `cancelled` if stop was requested) with the run label and error, and no
+  further steps start. Regression test with an injected upstream failure.
+- The connection indicator re-checks upstream every 10 s (it only updated
+  on Connect/Refresh before), so a crashed engine turns the header red
+  without manual action. A changed upstream `boot` value now shows an
+  explicit "engine restarted" note in the expert-map panel instead of
+  silently resetting the live counters.
 - Freezing an experiment now includes a not-yet-sent chat draft prompt as
   the final user message (previously only already-sent history was frozen,
   so a clean single-prompt variance study required a throwaway generation).
