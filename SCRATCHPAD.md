@@ -1,0 +1,90 @@
+# SCRATCHPAD — Arbeitsplan (laufend gepflegt)
+
+> Zweck: lebender Arbeitsplan für die autonome Umsetzung von `Companion-Startup.md`.
+> Chronologische Entscheidungs-/Meilenstein-Historie: `Implementations-Milestones.md`.
+> Aktueller Projektstatus (für neue Sessions): `docs/DEVELOPMENT_STATUS.md`, Regeln: `AGENTS.md`.
+
+Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
+
+## Startup-Datei
+
+- `Companion-Startup.md` liegt als UTF-16 im Repo-Root (untracked, vom User abgelegt).
+  Gelesen über eine UTF-8-Kopie unter `%TEMP%/opencode/Companion-Startup.utf8.md`.
+  Originaldatei wird **nicht** verändert/committen ohne User-Entscheid (Encoding +
+  Ablage noch zu klären — siehe Offene Fragen).
+
+## Phase 0 — Investigation (M0) ✅
+
+- [x] Startup vollständig gelesen (1402 Zeilen, §§1–24)
+- [x] Lokales SmallTide-Checkout: `../SmallTide` @ `f36f4aa` (Fork, Merge Upstream v0.4.1), sauber
+- [x] Upstream-`main` `f9173c8` (v0.4.1); Referenz `d5f74ae` ist Ancestor
+- [x] PR #15: Autor `monscoro`, CLOSED/nicht gemerged, 13 Dateien +3238/−2, Head `2a6cad3`
+- [x] Lizenz MIT (© Ryan Kojima 2026); PR-Autor = User → Reuse wäre erlaubt, Entscheidung: **unabhängige Implementierung** (ADR-0002)
+- [x] Serveroberflächen gelesen: `server.rs`, `qwen4_server.rs`, `glm5_server.rs`, `expert_map.rs` (cli+tide), `expert_map.html`
+- [x] Live-Probe: kein Server auf 8000/8080/11434/1234 → Runtime-Verifikation offen (nur source-verifiziert)
+- [x] `docs/compatibility/UPSTREAM_BASELINE.md`, `CAPABILITY_MATRIX.md`
+- [x] `docs/architecture/SYSTEM_OVERVIEW.md`
+- [x] `docs/upstream/UPSTREAM_GAPS.md` (ST-GAP-001…017) + `CAPABILITY_REQUESTS.md`
+
+### Kernfakten Phase 0 (Details in den beiden Compatibility-Docs)
+
+- Alle 3 Engines: `/health`, `/v1/models`, `POST /v1/chat/completions` (SSE)
+- Expert-Map nur Inkling-2/Qwen4: JSON v3, Cursors, `compact=1`; Route-Ring CAP 256, Event-Ring CAP 8192 → Lücken möglich, werden detektiert
+- Sampling: Seed nur Qwen4; Inkling-2 ignoriert unbekannte Felder still; GLM ohne top_k/thinking_temp/seed
+- SSE: `delta.content` / `delta.reasoning_content`, `finish_reason`, `usage`, `[DONE]`
+- Keine Request-ID in Telemetry → Korrelation nur „window-only“; Route-Token = Text in den Pass gefüttert (predicts next token), ID nicht im JSON
+- Auth: kein Server-Key-Check upstream; Token-Text nur Loopback-Peer → Proxy-Achtung
+
+## Stack (ADR-0001/0003) ✅
+
+- Node ≥20 (lokal v24), TypeScript, Vite, Vitest; Backend ohne Runtime-Deps; Vanilla-TS-Frontend
+- Storage: versionierte JSON-Datei `data/store.json`, atomare Writes
+
+## M1 — Minimal Working Companion ✅
+
+- [x] Scaffold (`package.json`, tsconfigs, Vite, `.gitignore`)
+- [x] Contracts (`engine`, `telemetry`, `experiment`, `events`)
+- [x] SSE-Parser (fragmentiert/malformed) + Tests
+- [x] Mock-Adapter (deterministisch, SIMULATED) + Tests
+- [x] SmallTide-Adapter (Discovery, Profile, Streaming, Telemetrie) — Felder, die das Profil nicht unterstützt, werden **nicht gesendet**
+- [x] Telemetry-Normalisierung (full + compact `p`) + Collector (Cursor/Dedupe/Gap/Boot/Schema) + Tests
+- [x] Experiment-Store (JSON) + Tests
+- [x] Server: `/api/*`, SSE-Chat-Stream mit Abort-Propagation, Proxy-Allowlist `/expert-map`+`/v1/expert-map`, Loopback-Guards
+- [x] Frontend-Workspace: Chat | Expert-Map (Canvas + Stock-Iframe) | Controls (capability-gated) | Experimente/Runs/Vergleich | Capabilities
+- [x] Integrationstest gegen Mock-Upstream-HTTP-Server
+
+## M2/M3 — Recorded Experiments + Controlled Variance ✅
+
+- [x] Run-Recorder (Collector startet vor Generation, Final-Poll, Raw+Normalized getrennt, Correlation-Quality „window-only“)
+- [x] Missing ≠ 0 in Analyse/Quality eingehalten
+- [x] Repeat ×N, Sweep, Prompt-Varianten als sequentielle Server-Jobs mit Fortschritt
+- [x] Replay ohne Inferenz (`inferenceTriggered: false`), Export, Delete (Run/Experiment)
+- [x] Vergleichsmetriken: Edit-Ähnlichkeit, Token-Jaccard, Bigram-Overlap, First-Divergence, Längen; Routing-Overlap + „observed top-k“-Entropie
+
+## Verifikation (2026-12-18) ✅
+
+- [x] `npm run typecheck` grün (Server + UI)
+- [x] `npm test` — 6 Files, 23 Tests grün
+- [x] `npm run build` grün (tsc + Vite)
+- [x] `npm run smoke` — 12/12 PASS gegen `--mock`
+- [x] `../SmallTide` unverändert (clean tree, siehe Milestones-Log)
+- [x] Lokale Commits angelegt; **kein Push** (ohne Autorisierung)
+
+## Doku/Release-Vorbereitung ✅ (M6 teilweise — Rest siehe DEVELOPMENT_STATUS)
+
+- [x] `README.md`, `AGENTS.md`, `CHANGELOG.md`, `LICENSE` (MIT)
+- [x] `docs/ROADMAP.md`, `docs/DEVELOPMENT_STATUS.md`
+- [x] ADRs 0001 (Stack), 0002 (PR15-Reuse), 0003 (Storage)
+- [x] `examples/` (README + Beispiel-Payload)
+
+## Nächste Schritte (M4-Slice 1 + Live-Verifikation)
+
+- [ ] **Live-Verifikation**: Stock-SmallTide (zuerst Qwen4) booten, Companion dagegen laufen lassen, „S → R“-Checkliste aus `CAPABILITY_MATRIX.md` abarbeiten (Health/Models, SSE-Form, Expert-Map v3/compact/states_hash, Token-Sichtbarkeit, GLM-404s, Polling-Overhead messen)
+- [ ] **M4 Slice 1**: Recorded-Run-Timeline im Expert-Map-Panel (Run wählen → aufgezeichnete Routes scrubben, `WorkspaceSelection`-Sync, Caveat „window-only“ sichtbar)
+- [ ] Danach M4 Rest (Routing-Difference-Map, Segment-Alignment mit Unsicherheit) → M5 (Feature-Vektoren, PCA Routing Pattern Space)
+
+## Offene Fragen / Blocker
+
+- Kein live laufender SmallTide in dieser Session → Runtime-Verifikation steht aus (oberste Verifikations-Prio, kein Blocker für M4-Entwicklung gegen Mock)
+- `Companion-Startup.md` (UTF-16, untracked): Konvertieren/Committen/Ignorieren mit User klären — Datei wurde nicht angefasst
+- `LICENSE`-Copyright-Zeile („monscoro“) bei Gelegenheit vom User bestätigen/ersetzen lassen

@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to SmallTide Companion are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/); versioning
+is the companion's own (independent of SmallTide's).
+
+## [0.1.0] — 2026-12-18 — M0–M3 MVP
+
+First working release: investigation foundation + minimal working companion
++ recorded experiments + controlled variance (Startup milestones M0–M3).
+
+### Added
+
+- **Phase 0 (M0):** verified upstream baseline (`f9173c8` lineage), capability
+  matrix, PR #15 reuse assessment (independent implementation, ADR-0002),
+  structured upstream gap backlog (ST-GAP-001…017, none filed).
+- **Engine adapters (M0/M1):** normalized `EngineAdapter` contract with
+  explicit supported/unsupported/unknown capabilities; SmallTide HTTP/SSE
+  adapter with per-flavour source-verified profiles (seed/top-k/thinking-temp
+  differences handled by *not sending* unsupported fields); deterministic,
+  clearly-labelled mock adapter for GPU-free development/tests.
+- **Companion server (M1):** loopback-only Node server serving the UI and
+  `/api/*` (health, capabilities, config, runtime, telemetry/latest),
+  streaming chat with abort propagation, stock expert-map proxy allowlist
+  (`/expert-map`, `/v1/expert-map`), Host/Origin + upstream-URL guards.
+- **Workspace UI (M1):** chat with capability-gated controls, connection
+  status, companion expert-map canvas (residency/frequency) + stock iframe,
+  capabilities table.
+- **Recorded experiments (M2):** experiment/run data model with frozen
+  inputs, requested vs. effective settings provenance, backend telemetry
+  collector (cursors, dedupe, gap/restart/schema detection, raw+normalized
+  retention), replay without inference, JSON export, delete.
+- **Controlled variance (M3):** baseline runs, repeats, parameter sweeps,
+  bounded prompt variants as sequential server-side jobs; text comparison
+  (edit similarity, token Jaccard, bigram overlap, first divergence) and
+  routing overlap/entropy summaries in the UI.
+- Tests: 23 unit/integration tests (SSE fragmentation, telemetry
+  normalization incl. compact routes, collector gap/boot handling, store
+  persistence, full companion↔mock-upstream integration) + mock smoke walk.
+
+### Known limitations (see docs/DEVELOPMENT_STATUS.md)
+
+- Real-upstream runtime verification pending (profiles are source-verified;
+  no live SmallTide was reachable during baseline verification).
+- GLM-5 flavour: no expert-map telemetry upstream → panel reports unsupported.
+- Run↔route correlation is window-only (no upstream request id yet).
+- M4 (interactive expert map timelines) and M5 (routing-pattern PCA space)
+  are roadmap items, not yet implemented.

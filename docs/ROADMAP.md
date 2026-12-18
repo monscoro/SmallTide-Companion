@@ -1,0 +1,24 @@
+# Roadmap
+
+Milestone definitions follow `Companion-Startup.md` §22. Each milestone must
+leave the repo working and testable.
+
+| Milestone | Scope | Status |
+|---|---|---|
+| **M0** Investigation & foundation | Verified upstream baseline, capability matrix, license assessment, adapter contracts, mock engine, architecture docs | ✅ Done 2026-12-18 (`UPSTREAM_BASELINE.md`, `CAPABILITY_MATRIX.md`, ADR-0001/0002) |
+| **M1** Working companion | Local server, connection mgmt, streaming chat, supported sampling controls, stock expert-map access, combined workspace, basic tests | ✅ Done 2026-12-18 (v0.1.0; mock-verified + integration-tested, live-runtime verification pending) |
+| **M2** Recorded experiments | Experiment/run model, independent telemetry collection, persistent recording, replay, quality reporting, export | ✅ Done 2026-12-18 (v0.1.0) |
+| **M3** Controlled variance | Repeat generation, parameter sweeps, prompt comparisons, baseline/variant selection, basic output comparison, reproducibility metadata | ✅ Done 2026-12-18 (v0.1.0) |
+| **M4** Interactive expert map | Companion-owned routing viz over recorded runs, shared selection state, expert/layer exploration, timeline sync, run comparisons, honest alignment indicators | ⏳ Next. Partial groundwork exists: live canvas (residency/frequency), `WorkspaceSelection` + typed events, recorded routes in runs. Missing: recorded-run timeline playback, token/output-segment alignment views (with uncertainty), side-by-side routing difference map. |
+| **M5** Routing-pattern analysis | Routing feature vectors, similarity/overlap, PCA *Routing Pattern Space* (common fitted projection, persisted config), variance viz, routing-oriented prompt exploration | ⏳ Planned. Groundwork: `src/analysis/routing.ts` (frequency, overlap, observed entropy). PCA + pattern-space viz not yet built; naming rule: never "model latent space". |
+| **M6** Documentation & release readiness | Install/compat/security docs, example experiments, limitations, upstream backlog, reproducible build/release | 🔄 Partially done with v0.1.0 (README, security posture, gaps). Remaining: real-runtime verification campaign (see capability matrix backlog), example experiment pack, release tagging process. |
+
+## Acceptance anchors (Startup §23)
+
+- **MVP (M0–M3)**: a user with a compatible unmodified SmallTide can install/
+  launch, connect, chat-stream, observe the expert map, freeze prompts,
+  generate multiple/varied responses, record responses + routing, replay,
+  compare, see unsupported/uncertain capabilities labelled, and export.
+  *Code-complete in v0.1.0; final acceptance needs the live verification pass.*
+- **Advanced release (M4–M5)**: recorded routing patterns selectable,
+  comparable, explorable, and projectable without a live generation.

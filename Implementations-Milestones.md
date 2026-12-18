@@ -1,0 +1,57 @@
+# Implementations-Milestones — SmallTide Companion
+
+> Chronologisches Log der wichtigsten Entwicklungsschritte und Entscheidungen.
+> Arbeitsplan (lebend): `SCRATCHPAD.md`. Projektstatus: `docs/DEVELOPMENT_STATUS.md`.
+> Meilenstein-Definitionen: `Companion-Startup.md` §22 (M0–M6).
+
+## 2026-12-18 — Start: Repo-Hülle → Phase 0 (M0)
+
+- GitHub-Repo `monscoro/SmallTide-Companion` als leere Hülle angelegt (zunächst privat, vom User öffentlich gestellt); lokales `git init -b main` + Remote `origin` (SSH). Kein Push von Inhalten in dieser Session ohne weitere Autorisierung.
+- `Companion-Startup.md` (UTF-16, 1402 Zeilen) vollständig gelesen; Arbeitsweise: Scratchpad + diese Datei parallel pflegen, SmallTide strikt read-only.
+- **Upstream-Baseline ermittelt** (Details: `docs/compatibility/UPSTREAM_BASELINE.md`):
+  - Lokal gelesen: `../SmallTide` @ `f36f4aa` (Fork-Stand, Merge von Upstream v0.4.1), sauberer Working Tree
+  - Upstream `raspy135/SmallTide#main` @ `f9173c8` (v0.4.1); historische Referenz `d5f74ae` ist darin enthalten
+  - Live-Verifikation: kein Server auf 127.0.0.1:8000/8080/11434/1234 erreichbar → alle Runtime-Aussagen als „source-verified, runtime not yet verified“ markiert
+- **PR #15 ausgewertet**: geschlossener Chat-Page-PR von `monscoro` (Repo-Owner), nicht gemerged. Lizenzbasis MIT (Upstream, © Ryan Kojima 2026); PR-Autor = User.
+- **Entscheidung ADR-0002**: Kein Code-Copy aus PR #15. Unabhängige modulare Chat-Implementierung über die öffentliche HTTP-API (Rechte wären ok, aber unabhängige Umsetzung vermeidet Single-File-Kopplung und hält die Architekturgrenze §3.1 sauber). PR #15 bleibt Inspiration/API-Referenz.
+- **Entscheidung ADR-0001 (Stack)**: TypeScript + Node (Backend ohne Runtime-Deps, `node:http`/`fetch`), Vite fürs Frontend-Bundling, Vitest für Tests, Vanilla-TS-Frontend (kein Framework). Begründung: portable, offline lauffähig, geringe Install-Hürde; entspricht den Suggested Defaults in Startup §5.
+- **Entscheidung ADR-0003 (Storage MVP)**: Versionierte JSON-Dateien unter `data/` (atomar), Experiment-Export = dieselbe JSON-Form. SQLite später möglich, wenn Query-/Skalenbedarf entsteht (kein nativer Build-Zwang im MVP).
+- **Zentrale Phase-0-Befunde** (Details `CAPABILITY_MATRIX.md`):
+  - Expert-Map-Telemetry nur bei Inkling-2/Qwen4 (`/v1/expert-map`, JSON v3); GLM-5 ohne diese Routen
+  - Route-Ring ist auf 256 begrenzt → Recorder muss schnell genug pollen, Lücken sind möglich und werden als solche berichtet (keine künstliche Vollständigkeit)
+  - `seed` nur bei Qwen4 wirksam; Inkling-2/GLM-5 ignorieren/kennen kein Seed-Feld (Inkling: unbekannte Felder werden von Serde still ignoriert) → UI kennzeichnet Seed entsprechend als unsupported
+  - Keine Request-ID in Telemetry → Run↔Routing-Korrelation nur als Zeitfenster („window-only“), nie als exakte Zuordnung
+- **Nächster Schritt**: M0-Dokumente fertigstellen, dann M1 skeleton (Contracts, Mock-Adapter, SSE-Parser) mit Tests, danach Server + Workspace.
+
+## 2026-12-18 — M0 abgeschlossen: Baseline-Doku + Gap-Backlog
+
+- `docs/compatibility/UPSTREAM_BASELINE.md` (Revisions, PR #15, HTTP-Fläche, Telemetrie-Semantik, Ring-Grenzen 256/8192, Token-Text nur Loopback) und `CAPABILITY_MATRIX.md` (Evidence-Level S/R/M strikt getrennt; aktuell: **nichts R**, d. h. keine Live-Verifikation) geschrieben.
+- `docs/upstream/UPSTREAM_GAPS.md`: ST-GAP-001…017 im §18-Template (P0: Request-IDs, Token-IDs, Lifecycle-Events, Drop-Counter, Effective-Settings-Echo; P1: Discovery, GLM-Telemetry, Phasen-Tags, Streaming, Seed-Parität; P2/P3: Logprobs, Router-Logits, Hidden States, Interventionen). `CAPABILITY_REQUESTS.md` als priorisierte Kurzfassung. **Nichts davon wurde upstream eingereicht** (Autorisierung nötig).
+- Korrektur unterwegs: Route-`token` im JSON ist dekodierter **Text** (oder null), nicht die ID — Normalisierung + Doku entsprechend angepasst (ID bleibt ST-GAP-002).
+
+## 2026-12-18 — M1: Working Companion (Server + Workspace)
+
+- Adapter-Schicht: `EngineAdapter`-Contract, SSE-Parser (fragmentiert/UTF-8-sicher), Capability-Profile pro Flavour (Seed nur Qwen4 — Inkling-2/GLM-5 bekommen das Feld gar nicht erst gesendet statt sich auf stilles Ignorieren zu verlassen), `SmallTideAdapter` (Discovery via `/health`+`/v1/models`+Expert-Map-Engine-String) und deterministischer `MockEngineAdapter` (alles als SIMULATED gelabelt).
+- Telemetrie: `normalizeExpertMap` für volle und kompakte (`p`, Base64 2 Byte/Pick) Routen; Collector mit Cursors, `(boot,seq)`-Dedupe, Gap-/Bootwechsel-/Schema-Erkennung, Quality-Ableitung (observed→unsupported), ehrlicher „window-only“-Korrelation.
+- Server (`src/server/app.ts`): Loopback-Bind, `/api/*` (health/capabilities/config/runtime/telemetry/chat-stream/experiments/runs/jobs/compare/export/replay), SSE-Stream mit Abort-Propagation (als client-abort gelabelt), **Proxy-Allowlist nur** `GET /expert-map` + `GET /v1/expert-map` (Stock-Page fetched same-origin → Iframe funktioniert unverändert), Host/Origin-Guards gegen DNS-Rebinding, Upstream-URL-Validierung, API-Key nur server-seitig aus Env.
+- UI: Chat (Reasoning als emittierter Text gekennzeichnet, Output nur als Text gerendert), Controls capability-gated (unsupported deaktiviert + leer), Expert-Map-Canvas (Residency/Frequency, Layer-/Expert-Klick → Shared Selection), Stock-Iframe-Tab, Capabilities-Tabelle mit Evidence-Hinweisen, Verbindungsstatus inkl. Mock-Badge.
+
+## 2026-12-18 — M2/M3: Recorded Experiments + Controlled Variance (MVP komplett)
+
+- Datenmodell: `Experiment` (eingefrorener Input + Baseline-Settings) → `RunRecorder` erzeugt pro Ausführung einen persistierten `ExperimentRun` (Raw- + Normalized-Telemetrie getrennt, Requested vs. Effective mit Provenance, Quality/Gaps/Restart-Flags, `interventions: []` reserviert für Zukunft). Store: versionierte JSON-Datei, atomar (ADR-0003).
+- Controller-Jobs sequentiell: Baseline, Repeat ×N (≤25), Sweep (ein Parameter × Werte × Trials), Prompt-Varianten (≤25, bounded). Replay ist reiner Read (`inferenceTriggered: false`, per Test gegen Zähler des Mock-Upstreams abgesichert). Vergleichsmetriken serverseitig: Text (Edit/Jaccard/Bigram/First-Divergence) + Routing (Overlap, observed-top-k-Entropie, inkl. „nicht null bei fehlenden Daten“-Regel).
+- **Verifikation 2026-12-18**: `typecheck` grün; `npm test` 23/23 (Unit: SSE, Normalisierung, Collector, Analyse, Store; Integration: Companion ↔ Mock-Upstream inkl. Recording/Repeat/Vergleich/Export/Origin-Guard); Build grün; Smoke 12/12 gegen `--mock`; `../SmallTide` Working Tree unverändert sauber (nur gelesen).
+- **Ehrlichkeitsgrenze**: Alle Runtime-Aussagen zu echtem SmallTide sind *source-verified*; Live-Verifikation steht aus (kein Server erreichbar) und ist die nächste Aufgabe vor M4 (Checkliste in `CAPABILITY_MATRIX.md`).
+- Lokale Commits angelegt (siehe `git log`), **kein Push** — Repo auf GitHub bleibt leere Hülle, bis der User einen Push freigibt.
+
+## Meilenstein-Status
+
+| Meilenstein | Inhalt (Kurz) | Status |
+|---|---|---|
+| M0 | Investigation & Foundation | ✅ 2026-12-18 |
+| M1 | Working Companion | ✅ 2026-12-18 (live-Verifikation ausstehend) |
+| M2 | Recorded Experiments | ✅ 2026-12-18 |
+| M3 | Controlled Variance | ✅ 2026-12-18 (v0.1.0) |
+| M4 | Interactive Expert Map | ⏳ nächster Schritt (Timeline-Slice) |
+| M5 | Routing-Pattern Analysis | ⏳ geplant (Groundwork in `analysis/routing.ts`) |
+| M6 | Documentation & Release Readiness | 🔄 v0.1.0-Doku fertig; Live-Verifikation + Beispiel-Experimente offen |

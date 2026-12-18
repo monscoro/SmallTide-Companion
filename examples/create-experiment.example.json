@@ -1,0 +1,9 @@
+{
+  "title": "Example: greeting variance across temperatures",
+  "systemPrompt": "You are a concise assistant.",
+  "messages": [
+    { "role": "user", "content": "Greet me in one sentence, mentioning the current season." }
+  ],
+  "settings": { "temperature": 0.6, "topP": 0.95, "maxTokens": 128 },
+  "variedVariables": ["temperature"]
+}
