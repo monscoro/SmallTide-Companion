@@ -39,7 +39,9 @@ patches, forks, or instruments SmallTide.
   telemetry recorder** that polls independently of the browser tab — plus
   the stock upstream expert-map page proxied unchanged in an iframe.
 - **Recorded experiments**: freeze a prompt + settings, then run baseline /
-  repeats / parameter sweeps / prompt variants. **Settings presets** exist
+  repeats / parameter sweeps (visual min/max/step builder with live
+  preview) / prompt variants, with prominent job progress + stop.
+  **Settings presets** exist
   in two scopes — *Generation* (also as a bar in the Generation controls)
   and *Experiments* (sidebar tabs in this panel; applied experiment presets
   become the freeze/job baseline, independent of later control tweaks).

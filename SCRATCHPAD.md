@@ -131,6 +131,13 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Einzeltoggles: web_search/web_fetch default an, research_request default aus (persistiert); Loop filtert Defs, Leer-Auswahl = ohne Tools + Status-Hinweis
 - [x] Verifikation: 65/65, Smoke 23 Checks, Live-UI :8080 ok
 
+## Job-Feedback + Sweep-Builder + Compare Left/Right ✅ (2026-12-18)
+
+- [x] Freeze-Feedback (Button „Freezing…“, Banner success/error, Baseline-Quelle in der Meldung); Job-Fortschrittskarte (Balken/Counts/Step/Elapsed/Chips, Live-Tabelle), Cancel-Flag im Controller + API (`/cancel`), Recorder-Callback für aktuelle Step-Anzeige
+- [x] Sweep-Range-Builder (Min/Max/Step/Trials, Tick-Vorschau, Run-Schätzung, `buildSweepValues` pur + Tests, Server-Guard ≤50 Werte/finit)
+- [x] Compare: A links / B rechts, Sync-Scroll (proportional), Wort-Diff-Highlight (LCS, `analysis/diff.ts` + Tests, Größen-Fallback), Reasoning-Details je Seite
+- [x] Verifikation: 75/75 Tests, Smoke 24, Live :8080 (Cancel-404, Sweep-400s, Compare im Bundle)
+
 ## Nächste Schritte
 
 - [ ] **M5 Slice 1**: Routing-Feature-Extraktion (Layer×Expert-Frequenzen/Shares, Diversität, Co-Occurrence aus Recordings) als reines Analysis-Modul + Tests gegen Live-/Mock-Fixtures

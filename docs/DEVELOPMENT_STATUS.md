@@ -66,6 +66,18 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
   sets a persisted baseline override used for freezing and
   repeat/sweep/variant jobs (clearable in-panel), independent of later
   control tweaks. Capabilities panel is collapsible (persisted).
+- **Job feedback + sweep builder (2026-12-18)**: Freeze gives immediate
+  button/banner feedback; baseline/repeat/sweep/variants show a prominent
+  progress card (bar, counts, current step label, elapsed, run chips,
+  live-inserted table rows, stop-after-current-run via job cancel).
+  Sweep is now a range builder (min/max/step + trials) with a live visual
+  tick preview and run-count estimate (pure `buildSweepValues`, bounded
+  server-side to 50 values/job) instead of a comma list.
+- **Compare left/right (2026-12-18)**: Experiments compare renders A left /
+  B right with synchronized proportional scrolling and optional word-diff
+  highlighting (LCS; only-in-A red, only-in-B green — presentational, not
+  a quality judgment), plus per-side reasoning details. Bounded DP with
+  plain-text fallback for very large outputs.
 - **Layout + webtools UX polish (2026-12-18)**: Generation Controls moved
   into the Experiments panel (same settings serve chat + experiments; chat
   links down). Webtools gained an on-page info text with hover titles per
@@ -124,7 +136,7 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 13 files, **65 tests pass** (unit: SSE incl. tool_calls,
+- `npm test` — 15 files, **75 tests pass** (unit: SSE incl. tool_calls,
   normalization, collector, analysis, timeline/compare/alignment helpers,
   wire-settings gating per profile, webtools SSRF/parsing/execution with
   fake fetch, store, recorder terminal-merge + segments, presets;

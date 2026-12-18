@@ -100,6 +100,13 @@
 - **`research_request` separat schaltbar:** Einzeltoggles `web_search` ✓ / `web_fetch` ✓ / `research_request` ✗ (Defaults; Auswahl persistiert in localStorage, Zeile erscheint nur bei aktivem Master-Toggle). Der Chat-Loop filtert die Tool-Definitionen entsprechend; bei leerer Auswahl wird ohne Tools gesendet und das im Status vermerkt (statt still). Der Server-Flag `--webtools` bleibt das Master-Gate.
 - **Verifikation:** Typecheck grün, 65/65 Tests, Build grün, Smoke 23 Checks (inkl. „Controls jetzt in Experiments“ + neue Toggle/Info-IDs); Live-UI auf :8080 geprüft (Server liest dist/ pro Request, kein Neustart nötig).
 
+## 2026-12-18 — Job-Feedback/Fortschritt, Sweep-Builder, Compare Left/Right
+
+- **Feedback-Lücke geschlossen:** Freeze ohne Rückmeldung war der Auslöser. Neuer Feedback-Banner (`#exp-feedback`, success/error/info) über den Job-Buttons + Button-Zustand „Freezing…" beim Freeze (inkl. Meldung, ob Baseline aus Preset oder Controls stammt). Baseline/Repeat/Sweep/Varianten zeigen jetzt eine Fortschrittskarte: Titel/Status, Balken, `completed/total`, aktuelles Step-Label (vom Recorder-Callback `onRunCreated` in den Job geschrieben), Elapsed, klickbare Run-Chips; die Runs-Tabelle aktualisiert sich während des Jobs (laufende Rows sichtbar). **Stoppen** möglich: `POST /api/jobs/:id/cancel` setzt ein Flag — der laufende Run endet, danach stoppt der Job mit Status `cancelled` (kein hartes Abortieren mitten in der Generierung).
+- **Sweep-Builder statt Komma-Liste:** Parameterwahl mit Defaults pro Parameter (inkl. neu `reasoning_budget`), Min/Max/Schritt/Trials, Live-Vorschau als Tick-Skala mit Wertelabels + Text „N Werte × Trials = M Runs“, Validierung (Schritt>0, Max≥Min, ≤50 Werte — serverseitig zusätzlich erzwungen, Nicht-Zahlen abgelehnt). Reine Logik `buildSweepValues` (Float-Bereinigung, Integer-Modus) unit-getestet.
+- **Compare Left/Right:** Antworten A (links) und B (rechts) in synchron proportional scrollenden Spalten, optionalem Wort-Diff-Highlighting (LCS über Wort-Tokens; nur-in-A rot, nur-in-B grün, bei zu großen Texten Fallback auf Klartext mit Hinweis), Reasoning je Seite aufklappbar. Reine Diff-Logik `analysis/diff.ts` mit Tests (DP-Obergrenze 4M Zellen). Die Expert-Map-Timeline hatte Side-by-Side bereits (Slice 2) — jetzt auch der Text-Vergleich direkt vergleichbar.
+- **Verifikation:** Typecheck grün, 75/75 Tests, Smoke 24 Checks (inkl. Bundle-Check für Compare-UI), Live: Cancel-404 + Sweep-Validierungen (51 Werte / Nicht-Zahl → 400) gegen :8080 geprüft, Compare-UI im Live-Bundle nachgewiesen.
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |

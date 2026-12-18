@@ -8,6 +8,14 @@ is the companion's own (independent of SmallTide's).
 
 ### Added
 
+- Job feedback everywhere: freeze button/banner feedback, a progress card
+  for baseline/repeat/sweep/variant jobs (bar, counts, current step,
+  elapsed, clickable run chips, live table updates, stop-after-current-run).
+- Visual sweep builder: min/max/step + trials with a live tick preview and
+  run-count estimate replaces the comma-separated value list.
+- Compare view is now directly left/right: synchronized scrolling columns
+  for A and B with optional word-diff highlighting (only-in-A / only-in-B),
+  plus per-side reasoning details.
 - Generation Controls moved into the Experiments panel (they are the
   experiment settings; the chat links down to them). Web research tools
   gained visible helper text (hover titles per tool) and per-tool toggles
