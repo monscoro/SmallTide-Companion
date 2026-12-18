@@ -56,6 +56,10 @@ is the companion's own (independent of SmallTide's).
 
 ### Fixed
 
+- Freezing an experiment now includes a not-yet-sent chat draft prompt as
+  the final user message (previously only already-sent history was frozen,
+  so a clean single-prompt variance study required a throwaway generation).
+  Freezing with no prompt at all is now rejected with a hint.
 - Recorder no longer loses `finishReason`/`usage`: live Qwen4 streams split
   terminal events across chunks (finish chunk, usage chunk, `[DONE]`), and
   the trailing bare done event used to null out the real values. Fixed by

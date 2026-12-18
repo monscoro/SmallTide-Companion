@@ -408,10 +408,26 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
   el<HTMLButtonElement>("exp-freeze-btn").addEventListener("click", async () => {
     const title = el<HTMLInputElement>("exp-title").value.trim() || "Untitled experiment";
     const systemPrompt = el<HTMLTextAreaElement>("system-prompt").value.trim();
+    // Freeze uses the chat history — plus a not-yet-sent draft prompt, so a
+    // variance study can start from a clean single prompt without first
+    // generating (and freezing-in) an answer.
+    const frozenMessages = state.messages.map((m) => ({ role: m.role, content: m.content }));
+    const draft = el<HTMLTextAreaElement>("prompt-input").value.trim();
+    if (draft) {
+      const last = frozenMessages[frozenMessages.length - 1];
+      if (!(last && last.role === "user" && last.content === draft)) {
+        frozenMessages.push({ role: "user", content: draft });
+      }
+    }
+    if (frozenMessages.length === 0 || !frozenMessages.some((m) => m.role === "user")) {
+      jobStatus.textContent =
+        "Nothing to freeze yet — type a prompt in the chat box (sending is optional) or send a message first.";
+      return;
+    }
     const created = await api.createExperiment({
       title,
       systemPrompt,
-      messages: state.messages.map((m) => ({ role: m.role, content: m.content })),
+      messages: frozenMessages,
       settings: jobSettings(),
       variedVariables: [],
     }).catch((err) => {
@@ -422,7 +438,8 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     state.selectedExperimentId = String(created.id);
     state.select({ experimentId: state.selectedExperimentId });
     await refreshExperiments();
-    jobStatus.textContent = `frozen experiment "${title}" — input and baseline settings are now immutable for runs`;
+    jobStatus.textContent =
+      `frozen experiment "${title}" (${frozenMessages.length} message${frozenMessages.length === 1 ? "" : "s"}) — input and baseline settings are now immutable for runs`;
   });
 
   select.addEventListener("change", () => {
