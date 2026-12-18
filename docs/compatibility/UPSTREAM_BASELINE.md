@@ -148,6 +148,40 @@ Source: `crates/smalltide-cli/src/expert_map.rs` (`json`, `Ask::parse`) and
   A reverse proxy changes the peer address upstream sees; see the
   token-text note above.
 
+## Live verification addendum — Qwen4 @ 127.0.0.1:7606 (2026-12-18)
+
+A stock Qwen4-35B-A3B server became available locally; the items above were
+re-checked at runtime through direct probes and through the companion
+(recorded experiment "live-verification qwen4 :7606"). Runtime-confirmed
+deltas/refinements vs. the source-only baseline:
+
+- `/health` shape is exactly `{"status":"ok","model":"qwen4-35b-a3b"}`.
+  `/v1/models` entries carry `context_length`/`max_model_len` (262144) and
+  **no** `owned_by` on this flavour.
+- Expert-map: `version 3`, `engine "qwen4"`, 40 layers × 256 experts,
+  route `k=8`; `compact=1` works at exactly 256 experts/layer;
+  `states_hash` elision works; `decoded_tokens` present from boot,
+  `prefill` appears after prefill activity; `tokens_shown=true` and route
+  `token` values are strings for this loopback client; demand populated.
+- Terminal SSE events are **split**: a finish chunk (`finish_reason`),
+  a separate usage chunk, then `data: [DONE]`. Parsers/recorders must merge
+  them (null-later must not overwrite real-later-earlier values) — this
+  caught a real companion bug, fixed with a regression test.
+- `temperature: 3.0` → HTTP 400 with `invalid_request_error` (loud).
+- Reasoning-first behaviour: short budgets can be consumed entirely by
+  emitted reasoning (`finish_reason=length`, zero answer content).
+- Client disconnect mid-stream: `route_seq` plateaus and `busy` clears
+  within ~1 s — consistent with engine abort (one indirect observation).
+- Same prompt + `seed=42` still yielded different outputs across runs
+  (311 vs. 730 completion tokens): seed acceptance ≠ determinism.
+- Collector at 250 ms over short generations: quality `observed`, zero
+  sequence gaps; collected routes (131–263) are fewer than emitted tokens
+  because speculative intermediate rows are omitted upstream.
+
+Still **not** runtime-verified: Inkling-2 and GLM-5 flavours, non-loopback
+token-text behaviour, ring-overflow gap rates under long/fast generation,
+and any polling-overhead number.
+
 ## Assumptions NOT made
 
 - That a live server accepts/echoes any given parameter (possible silent

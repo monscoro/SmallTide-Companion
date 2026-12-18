@@ -87,9 +87,11 @@ sensitive local data: export via the UI, delete via UI or by removing `data/`.
 ## Compatibility (read this before trusting a flavour claim)
 
 Capability profiles are **source-verified** against upstream `f9173c8`
-(v0.4.1 lineage, inspected 2026-12-18); live runtime verification against
-each running flavour is tracked separately and *not yet done* — the app
-says so in the Capabilities panel. Headlines:
+(v0.4.1 lineage, inspected 2026-12-18). The Qwen4 flavour was additionally
+**live-verified** on 2026-12-18 (expert-map v3 incl. compact routes, SSE
+flow incl. split terminal chunks, loud parameter validation, abort
+behaviour); Inkling-2/GLM-5 remain source-verified only — the app says so
+in the Capabilities panel. Headlines:
 
 - Expert-map telemetry exists on Inkling-2/Qwen4; **GLM-5 has none** in the
   inspected source (panel reports `unsupported`, chat still works).

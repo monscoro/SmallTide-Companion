@@ -128,8 +128,12 @@ export class RunRecorder {
             run.output.reasoning += event.text;
             run.output.chunkCount++;
           } else if (event.type === "done") {
-            finishReason = event.finishReason ?? null;
-            usage = event.usage;
+            // Upstream sends finish and usage in *separate* terminal chunks
+            // plus a final [DONE] marker (which parses to a bare done event).
+            // Later null/empty values must never overwrite earlier real ones
+            // (found by live Qwen4 verification, 2026-12-18).
+            if (event.finishReason != null) finishReason = event.finishReason;
+            if (event.usage) usage = { ...(usage ?? {}), ...event.usage };
           } else if (event.type === "error") {
             throw new Error(event.message);
           }

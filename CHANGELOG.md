@@ -4,6 +4,24 @@ All notable changes to SmallTide Companion are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versioning
 is the companion's own (independent of SmallTide's).
 
+## [Unreleased]
+
+### Fixed
+
+- Recorder no longer loses `finishReason`/`usage`: live Qwen4 streams split
+  terminal events across chunks (finish chunk, usage chunk, `[DONE]`), and
+  the trailing bare done event used to null out the real values. Fixed by
+  merging terminal events (null never overwrites real) + regression test.
+
+### Verified
+
+- Live verification against a stock Qwen4-35B-A3B server (:7606): expert-map
+  v3 (compact routes, states-hash elision, loopback token text), SSE
+  reasoning/content flow, loud temperature validation (400), abort→idle
+  behaviour, collector reaching `observed` quality with zero gaps on short
+  runs. Same-seed outputs still differed — determinism is not claimed.
+  Details: `docs/compatibility/CAPABILITY_MATRIX.md` (Live verification).
+
 ## [0.1.0] — 2026-12-18 — M0–M3 MVP
 
 First working release: investigation foundation + minimal working companion

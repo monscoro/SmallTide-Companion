@@ -77,14 +77,22 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] ADRs 0001 (Stack), 0002 (PR15-Reuse), 0003 (Storage)
 - [x] `examples/` (README + Beispiel-Payload)
 
-## Nächste Schritte (M4-Slice 1 + Live-Verifikation)
+## Live-Verifikation Qwen4 ✅ (2026-12-18, :7606)
 
-- [ ] **Live-Verifikation**: Stock-SmallTide (zuerst Qwen4) booten, Companion dagegen laufen lassen, „S → R“-Checkliste aus `CAPABILITY_MATRIX.md` abarbeiten (Health/Models, SSE-Form, Expert-Map v3/compact/states_hash, Token-Sichtbarkeit, GLM-404s, Polling-Overhead messen)
-- [ ] **M4 Slice 1**: Recorded-Run-Timeline im Expert-Map-Panel (Run wählen → aufgezeichnete Routes scrubben, `WorkspaceSelection`-Sync, Caveat „window-only“ sichtbar)
+- [x] Health/Models/Profile-Erkennung, SSE inkl. Reasoning/Content, Split-Terminal-Events → **Recorder-Bug gefunden+gefixt** (`finishReason`/`usage` wurden von `[DONE]`-Null überschrieben) + Regressionstest, Live-Gegenprobe ok
+- [x] Expert-Map v3 live: 40×256, k=8, compact `p`, `states_hash`-Elision, Token-Text (Loopback), `decoded_tokens`/`prefill`
+- [x] Temperatur 3.0 → 400 (laut), Abort → `route_seq`-Plateau/`busy=false`
+- [x] Recorded Runs: Quality `observed`, 0 Gaps (kurze Läufe), Replay/Compare/Export gegen Live-Daten ok; 4 Runs im Experiment „live-verification qwen4 :7606“ in `data/store.json`
+- [x] Seed-Ehrlichkeit: gleicher Seed+Prompt → unterschiedliche Outputs beobachtet (keine Determinismus-Behauptung)
+- [ ] Offen: Inkling-2/GLM-5 live, GLM-404s, Non-Loopback-Token-Sichtbarkeit, Ring-Overflow-Raten, Polling-Overhead-A/B (kontrolliert)
+
+## Nächste Schritte
+
+- [ ] **M4 Slice 1**: Recorded-Run-Timeline im Expert-Map-Panel (Run wählen → aufgezeichnete Routes scrubben, `WorkspaceSelection`-Sync, Caveat „window-only“ sichtbar; Live-Recordings als Fixtures)
 - [ ] Danach M4 Rest (Routing-Difference-Map, Segment-Alignment mit Unsicherheit) → M5 (Feature-Vektoren, PCA Routing Pattern Space)
 
 ## Offene Fragen / Blocker
 
-- Kein live laufender SmallTide in dieser Session → Runtime-Verifikation steht aus (oberste Verifikations-Prio, kein Blocker für M4-Entwicklung gegen Mock)
+- Kein Blocker. Inkling-2/GLM-5-Live-Verifikation + Overhead-Messung stehen aus (brauchen jeweilige Server/Läufe)
 - `Companion-Startup.md` (UTF-16, untracked): Konvertieren/Committen/Ignorieren mit User klären — Datei wurde nicht angefasst
 - `LICENSE`-Copyright-Zeile („monscoro“) bei Gelegenheit vom User bestätigen/ersetzen lassen

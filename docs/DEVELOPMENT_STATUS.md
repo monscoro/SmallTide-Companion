@@ -1,7 +1,7 @@
 # Development Status
 
-_Last updated: 2026-12-18 (v0.1.0, M0–M3). Read with `AGENTS.md` and
-`SCRATCHPAD.md` at session start._
+_Last updated: 2026-12-18 (v0.1.0 + live Qwen4 verification & terminal-event
+bugfix). Read with `AGENTS.md` and `SCRATCHPAD.md` at session start._
 
 ## Current milestone
 
@@ -45,10 +45,17 @@ and `npm run smoke` all pass (verified 2026-12-18).
   token-text loopback rule, GLM-5 expert-map absence.
 - **Mock-verified**: companion behaviour against deterministic simulated
   upstream (unit/integration/smoke all green).
-- **Runtime-verified against real SmallTide: none yet** — no server was
-  reachable on 127.0.0.1:8000/8080/11434/1234 during verification. This is
-  the top verification backlog item (see CAPABILITY_MATRIX "S → R" list);
-  the UI never claims otherwise.
+- **Runtime-verified (Qwen4, 2026-12-18 @ 127.0.0.1:7606)**: health/models
+  shapes, profile detection, SSE streaming incl. split terminal events
+  (finish/usage/[DONE] — caught a real recorder bug, fixed + regression
+  test), expert-map v3 live (40×256, k=8, compact, states_hash, token text
+  on loopback, decoded_tokens/prefill), temperature range loud-400,
+  abort→idle plateau, collector quality `observed` with 0 gaps on short
+  runs, replay/compare/export against live recordings. Seed determinism
+  explicitly **not** observed (same seed → different outputs).
+- **Still not runtime-verified:** Inkling-2 + GLM-5 flavours, non-loopback
+  token visibility, ring-overflow rates, polling overhead (see
+  CAPABILITY_MATRIX backlog).
 
 ## Known limitations
 
@@ -70,20 +77,24 @@ and `npm run smoke` all pass (verified 2026-12-18).
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 6 files, **23 tests pass** (unit: SSE, normalization,
-  collector, analysis, store; integration: companion ↔ mock upstream incl.
-  recording, replay-no-inference, repeat job, compare, export, origin guard).
+- `npm test` — 7 files, **24 tests pass** (unit: SSE, normalization,
+  collector, analysis, store, recorder terminal-merge regression;
+  integration: companion ↔ mock upstream incl. recording,
+  replay-no-inference, repeat job, compare, export, origin guard).
 - `npm run build` — pass (tsc + Vite).
 - `npm run smoke` — 12/12 PASS against `--mock` (UI, API, recorded stream,
   repeat, export, stock proxy).
-- `../SmallTide` untouched (clean tree re-checked at milestone close).
+- **Live Qwen4 verification** @ 127.0.0.1:7606 — 23/25 scripted checks pass
+  (2 "failures" were model behaviour: budget consumed by reasoning), plus
+  post-fix recorded run confirming `finishReason`/`usage` preservation.
+  Experiment "live-verification qwen4 :7606" (4 runs) is in `data/store.json`.
+- `../SmallTide` untouched (clean tree; only API usage, no modifications).
 
 ## Next recommended task
 
-1. **Live verification pass (unblocks honest R-level claims):** run a stock
-   SmallTide (Qwen4 first), point the companion at it, execute the
-   CAPABILITY_MATRIX "S → R" checklist, record results in the matrix +
-   `Implementations-Milestones.md`.
-2. Then **M4 slice 1:** recorded-run timeline in the expert-map panel —
+1. **M4 slice 1:** recorded-run timeline in the expert-map panel —
    select a run, scrub its recorded routes (shared `WorkspaceSelection`),
    with the window-correlation caveat rendered next to the canvas.
+   (Live Qwen4 recordings from the verification pass are ready-made fixtures.)
+2. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
+   ring-overflow rates, controlled polling-overhead A/B.

@@ -44,6 +44,15 @@
 - **Ehrlichkeitsgrenze**: Alle Runtime-Aussagen zu echtem SmallTide sind *source-verified*; Live-Verifikation steht aus (kein Server erreichbar) und ist die nächste Aufgabe vor M4 (Checkliste in `CAPABILITY_MATRIX.md`).
 - Lokale Commits angelegt (siehe `git log`), **kein Push** — Repo auf GitHub bleibt leere Hülle, bis der User einen Push freigibt.
 
+## 2026-12-18 — Live-Verifikation Qwen4 (:7606) + Terminal-Event-Bugfix
+
+- Ein Stock-Qwen4-35B-A3B-Server lief auf `127.0.0.1:7606` und wurde als Test-Orakel genutzt (nur API-Nutzung, SmallTide unverändert). Companion-Oberfläche per `--upstream http://127.0.0.1:7606` dagegen gefahren; Experiment „live-verification qwen4 :7606“ mit 4 Runs in `data/store.json` (131–263 Routen/Run, Quality `observed`, 0 Gaps bei kurzen Läufen, 250-ms-Polling).
+- Runtime-bestätigt (S→R für Qwen4): `/health` minimal `{status, model}`; `/v1/models` mit `context_length/max_model_len`, ohne `owned_by`; Expert-Map v3 mit 40×256, `k=8`, `compact=1`, `states_hash`-Elision, `tokens_shown=true` + Token-Text für Loopback, `decoded_tokens`/`prefill`; Temperatur 3.0 → HTTP 400 (laute Validierung); Client-Abbruch → `route_seq`-Plateau + `busy=false` (indirekte Evidenz, eine Beobachtung).
+- **Echter Bug gefunden & gefixt:** Qwen4 sendet Terminal-Events getrennt (Finish-Chunk, Usage-Chunk, `[DONE]`); der Recorder überschrieb `finishReason`/`usage` mit späteren Nullwerten. Fix: Terminal-Events werden gemergt (null überschreibt nie echt), Regressionstest `tests/unit/recorder.test.ts`, Live-Gegenprobe mit `finishReason=stop` + Usage im Record bestätigt. Teststand danach: 24/24.
+- Ehrlichkeits-Checks gegen Live-Daten: Kurze Budgets können komplett im Reasoning enden (`finish=length`, 0 Content — Modellverhalten, kein Companion-Fehler); gleicher Seed (42) + Prompt ergab trotzdem unterschiedliche Outputs (311 vs. 730 Tokens) → Seed-Akzeptanz ≠ Determinismus, wird nirgends behauptet. Polling-Overhead bleibt ungemessen (kein kontrolliertes A/B) — auf der Backlog-Liste.
+- Details: `CAPABILITY_MATRIX.md` („Live verification“), `UPSTREAM_BASELINE.md` (Addendum), `DEVELOPMENT_STATUS.md`. Lokaler Commit, kein Push.
+- **Nächster Schritt:** M4 Slice 1 (Recorded-Run-Timeline im Expert-Map-Panel; die Live-Recordings dienen als Fixtures).
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |
