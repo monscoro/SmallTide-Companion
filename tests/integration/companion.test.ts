@@ -297,6 +297,69 @@ describe("companion API against mock SmallTide upstream", () => {
     };
     expect(exported.experiment.id).toBe(exp.id);
     expect(exported.runs).toHaveLength(3);
+
+    // M5 slice 2: fit a Pattern Space over the runs, persisted and re-readable.
+    interface PatternSpace {
+      fit: {
+        id: string;
+        grid: { layerRows: number; expertsPerLayer: number };
+        runIds: string[];
+        components: number;
+        explainedVarianceRatio: number[];
+        note: string;
+      } | null;
+      points: Array<{ runId: string; scores: number[]; inFit: boolean }>;
+    }
+    const fitRes = await fetch(`${base}/api/experiments/${exp.id}/pattern-space`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ components: 2 }),
+    });
+    expect(fitRes.status).toBe(201);
+    const space = (await fitRes.json()) as PatternSpace;
+    expect(space.fit?.runIds).toHaveLength(3);
+    expect(space.fit?.grid).toEqual({ layerRows: 2, expertsPerLayer: 4 });
+    expect(space.fit?.components).toBeLessThanOrEqual(2);
+    expect(space.points.filter((p) => p.inFit)).toHaveLength(3);
+    for (const ratio of space.fit?.explainedVarianceRatio ?? []) {
+      expect(ratio).toBeGreaterThanOrEqual(0);
+      expect(ratio).toBeLessThanOrEqual(1);
+    }
+    expect(space.fit?.note).toContain("NOT the model's latent space");
+
+    const reread = (await (await fetch(`${base}/api/experiments/${exp.id}/pattern-space`)).json()) as PatternSpace;
+    expect(reread.fit?.id).toBe(space.fit?.id); // persisted, not refitted
+    expect(reread.points).toHaveLength(space.points.length);
+
+    // A run recorded AFTER the fit is projected into the same space (inFit false).
+    const lateJob = await fetch(`${base}/api/experiments/${exp.id}/repeat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count: 1 }),
+    });
+    const late = (await lateJob.json()) as { id: string };
+    for (let i = 0; i < 50; i++) {
+      const status = (await (await fetch(`${base}/api/jobs/${late.id}`)).json()) as { status: string };
+      if (status.status === "completed") break;
+      if (status.status === "failed") throw new Error("late repeat job failed");
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const withLate = (await (await fetch(`${base}/api/experiments/${exp.id}/pattern-space`)).json()) as PatternSpace;
+    expect(withLate.fit?.id).toBe(space.fit?.id); // the space did not change
+    expect(withLate.points).toHaveLength(4);
+    expect(withLate.points.filter((p) => !p.inFit)).toHaveLength(1);
+
+    // Fitting an experiment without runs is refused with a readable reason.
+    const emptyExp = (await (
+      await fetch(`${base}/api/experiments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "empty", messages: [{ role: "user", content: "x" }] }),
+      })
+    ).json()) as { id: string };
+    const refused = await fetch(`${base}/api/experiments/${emptyExp.id}/pattern-space`, { method: "POST" });
+    expect(refused.status).toBe(400);
+    expect(String(((await refused.json()) as { error: string }).error)).toContain("No completed runs");
   });
 
   it("a failed run fails the job and stops further steps instead of reporting completion", async () => {

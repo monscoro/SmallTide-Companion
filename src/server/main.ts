@@ -59,6 +59,15 @@ const app = createCompanionApp({
   webTools,
 });
 
+// A restarted companion has no in-memory jobs, so a stored "running" run is an
+// interrupted leftover. Mark it failed instead of showing it as running forever.
+const reconciled = await app.store.reconcileInterruptedRuns();
+if (reconciled > 0) {
+  console.log(
+    `Marked ${reconciled} interrupted run(s) (still "running" from a previous process) as failed.`,
+  );
+}
+
 app.server.listen(port, host, () => {
   console.log(`SmallTide Companion ${mock ? "(MOCK / SIMULATED data)" : ""} listening on http://${host}:${port}`);
   if (!mock) console.log(`Upstream SmallTide (unmodified): ${upstreamUrl}`);

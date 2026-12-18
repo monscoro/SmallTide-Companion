@@ -118,6 +118,22 @@ try {
   }
   check("repeat job completes (2 runs)", jobState?.status === "completed" && jobState.completed === 2);
 
+  const space = await (await fetch(`${BASE}/api/experiments/${exp.id}/pattern-space`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ components: 2 }),
+  })).json();
+  check(
+    "pattern space fitted and persisted over recorded runs (M5-2)",
+    space.fit?.runIds?.length === 3 &&
+      space.points?.length === 3 &&
+      space.fit?.note?.includes("NOT the model's latent space") &&
+      (space.fit?.explainedVarianceRatio ?? []).every((r) => r >= 0 && r <= 1),
+    `${space.fit?.components ?? "?"} component(s)`,
+  );
+  const spaceAgain = await (await fetch(`${BASE}/api/experiments/${exp.id}/pattern-space`)).json();
+  check("pattern space is re-read from storage, not refitted", spaceAgain.fit?.id === space.fit?.id);
+
   const exported = await (await fetch(`${BASE}/api/experiments/${exp.id}/export`)).json();
   check("export contains 3 runs", exported.runs?.length === 3, `${exported.runs?.length ?? "?"} runs`);
 

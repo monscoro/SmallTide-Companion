@@ -76,4 +76,53 @@ describe("JsonExperimentStore", () => {
     expect(await store.deleteExperiment(exp.id)).toBe(true);
     expect(await store.listExperiments()).toHaveLength(0);
   });
+
+  it("marks runs left running by a previous process as failed", async () => {
+    const exp = await store.createExperiment({
+      title: "interrupted",
+      frozenInput: {
+        messages: [{ role: "user", content: "hi" }],
+        frozenAt: new Date().toISOString(),
+      },
+      baselineSettings: { temperature: 0.6 },
+    });
+    const interrupted = { ...fakeRun(exp.id), id: "run-running", status: "running" as const };
+    const finished = { ...fakeRun(exp.id), id: "run-done" };
+    await store.addRun(interrupted);
+    await store.addRun(finished);
+
+    expect(await store.reconcileInterruptedRuns()).toBe(1);
+    const runs = await store.listRuns(exp.id);
+    const reconciled = runs.find((r) => r.id === "run-running")!;
+    expect(reconciled.status).toBe("failed");
+    expect(reconciled.cancelledVia).toBe("companion-restart");
+    expect(reconciled.error).toContain("interrupted");
+    expect(reconciled.completedAt).toBeTruthy();
+    expect(runs.find((r) => r.id === "run-done")?.status).toBe("completed");
+    // Idempotent: nothing left to reconcile.
+    expect(await store.reconcileInterruptedRuns()).toBe(0);
+  });
+
+  it("keeps one pattern-space fit per experiment", async () => {
+    const exp = (await store.listExperiments())[0];
+    const base = {
+      schemaVersion: 1,
+      experimentId: exp.id,
+      createdAt: new Date().toISOString(),
+      grid: { layerRows: 1, expertsPerLayer: 2 },
+      runIds: ["a", "b"],
+      excluded: [],
+      components: 1,
+      eigenvalues: [1],
+      explainedVarianceRatio: [1],
+      mean: [0.5, 0.5],
+      axes: [[1, 0]],
+      note: "test",
+    };
+    await store.savePatternSpaceFit({ ...base, id: "fit-1" });
+    await store.savePatternSpaceFit({ ...base, id: "fit-2" });
+    expect((await store.getPatternSpaceFit(exp.id))?.id).toBe("fit-2");
+    await store.deleteExperiment(exp.id);
+    expect(await store.getPatternSpaceFit(exp.id)).toBeUndefined();
+  });
 });

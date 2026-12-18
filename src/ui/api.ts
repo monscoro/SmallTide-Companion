@@ -50,6 +50,10 @@ export const api = {
     sendJson<Record<string, unknown>>(`/api/experiments/${expId}/sweep`, "POST", body),
   promptVariants: (expId: string, variants: unknown[]) =>
     sendJson<Record<string, unknown>>(`/api/experiments/${expId}/prompt-variants`, "POST", { variants }),
+  getPatternSpace: (expId: string) =>
+    getJson<Record<string, unknown>>(`/api/experiments/${expId}/pattern-space`),
+  fitPatternSpace: (expId: string, components = 3) =>
+    sendJson<Record<string, unknown>>(`/api/experiments/${expId}/pattern-space`, "POST", { components }),
   listPresets: () => getJson<Array<Record<string, unknown>>>("/api/presets"),
   createPreset: (name: string, settings: Record<string, unknown>, scope: "generation" | "experiment" = "generation") =>
     sendJson<Record<string, unknown>>("/api/presets", "POST", { name, settings, scope }),

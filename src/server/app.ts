@@ -17,6 +17,7 @@
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { MockEngineAdapter } from "../adapters/mock-adapter.js";
@@ -36,6 +37,17 @@ import { observedRoutingEntropy, routingOverlap } from "../analysis/routing.js";
 import { ExperimentController } from "../experiments/controller.js";
 import { RunRecorder } from "../experiments/recorder.js";
 import { JsonExperimentStore } from "../experiments/store.js";
+import {
+  buildPatternSpace,
+  projectRunIntoFit,
+  toPatternSpaceFit,
+} from "../experiments/pattern-space.js";
+import {
+  PATTERN_SPACE_SCHEMA_VERSION,
+  type PatternSpaceFit,
+  type PatternSpacePoint,
+  type PatternSpaceView,
+} from "../contracts/experiment.js";
 import { checkMutatingRequest, validateUpstreamUrl } from "./security.js";
 import { executeWebTool, WEB_TOOL_DEFINITIONS } from "./webtools.js";
 
@@ -138,6 +150,32 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
     : new SmallTideAdapter(config.upstreamUrl, { apiKey: config.apiKey });
   let recorder = new RunRecorder(adapter, store, config.pollIntervalMs);
   let controller = new ExperimentController(store, recorder);
+
+  /** Persisted fit + every current run projected into it (pure reads, no inference). */
+  async function patternSpaceView(
+    experimentId: string,
+    fit: PatternSpaceFit | null,
+  ): Promise<PatternSpaceView> {
+    if (!fit) return { fit: null, points: [], unprojectable: [] };
+    const points: PatternSpacePoint[] = [];
+    const unprojectable: PatternSpaceView["unprojectable"] = [];
+    for (const run of await store.listRuns(experimentId)) {
+      const projected = projectRunIntoFit(fit, run);
+      if ("reason" in projected) {
+        unprojectable.push({ runId: run.id, ...(run.label ? { label: run.label } : {}), reason: projected.reason });
+        continue;
+      }
+      points.push({
+        runId: run.id,
+        ...(run.label ? { label: run.label } : {}),
+        status: run.status,
+        quality: run.telemetry?.quality ?? "unknown",
+        scores: projected.scores,
+        inFit: fit.runIds.includes(run.id),
+      });
+    }
+    return { fit, points, unprojectable };
+  }
 
   const app: CompanionApp = {
     server: undefined as unknown as Server,
@@ -532,6 +570,37 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
             "Content-Length": Buffer.byteLength(payload),
           });
           res.end(payload);
+          return;
+        }
+        if (experimentId && parts[3] === "pattern-space" && method === "GET" && parts.length === 4) {
+          const exp = await store.getExperiment(experimentId);
+          if (!exp) return sendError(res, 404, "Unknown experiment");
+          const fit = (await store.getPatternSpaceFit(experimentId)) ?? null;
+          sendJson(res, 200, await patternSpaceView(experimentId, fit));
+          return;
+        }
+        if (experimentId && parts[3] === "pattern-space" && method === "POST" && parts.length === 4) {
+          const exp = await store.getExperiment(experimentId);
+          if (!exp) return sendError(res, 404, "Unknown experiment");
+          const body: Record<string, unknown> = await readJsonBody(req).catch(() => ({}));
+          try {
+            const runs = await store.listRuns(experimentId);
+            const components = Number(body.components) > 0 ? Math.floor(Number(body.components)) : 3;
+            const build = buildPatternSpace(runs, components);
+            if (!build.ok) return sendError(res, 400, build.error);
+            const fit = toPatternSpaceFit(
+              randomUUID(),
+              experimentId,
+              new Date().toISOString(),
+              PATTERN_SPACE_SCHEMA_VERSION,
+              build,
+            );
+            await store.savePatternSpaceFit(fit);
+            // Same read path as GET, so the stored (rounded) fit is what you see.
+            sendJson(res, 201, await patternSpaceView(experimentId, fit));
+          } catch (err) {
+            sendError(res, 400, err instanceof Error ? err.message : String(err));
+          }
           return;
         }
         if (experimentId && method === "POST" && parts.length === 4) {

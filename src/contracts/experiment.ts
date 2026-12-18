@@ -128,6 +128,57 @@ export interface ExperimentExport {
   runs: ExperimentRun[];
 }
 
+/**
+ * A fitted PCA projection of observed routing-share vectors (M5 slice 2).
+ *
+ * Persisted so later runs can be projected into the same space. It is a
+ * projection of OBSERVED routing patterns (top-k window, window-only
+ * correlation) — not the model's latent space, and distances in it are not
+ * semantic distances.
+ */
+export const PATTERN_SPACE_SCHEMA_VERSION = 1;
+
+export interface PatternSpaceFit {
+  schemaVersion: number;
+  id: string;
+  experimentId: string;
+  createdAt: string;
+  /** Common grid every fitted run was laid out on (row-major: layer × experts + expert). */
+  grid: { layerRows: number; expertsPerLayer: number };
+  /** Runs whose routing vectors entered the fit. */
+  runIds: string[];
+  /** Runs of the experiment that were not fitted, with the reason. */
+  excluded: { runId: string; label?: string; reason: string }[];
+  components: number;
+  /** Eigenvalues of the centered Gram matrix, descending (units: squared share mass). */
+  eigenvalues: number[];
+  /** eigenvalues / total variance; 0 when the runs carry no variance. */
+  explainedVarianceRatio: number[];
+  /** Mean share vector over the fitted runs (row-major over the grid). */
+  mean: number[];
+  /** Principal axes in feature space, one array per component, deterministic signs. */
+  axes: number[][];
+  note: string;
+}
+
+export interface PatternSpacePoint {
+  runId: string;
+  label?: string;
+  status: RunStatus;
+  quality: string;
+  /** Scores on each principal axis (X · axis). */
+  scores: number[];
+  /** true: part of the fit; false: recorded later and projected into it. */
+  inFit: boolean;
+}
+
+export interface PatternSpaceView {
+  fit: PatternSpaceFit | null;
+  points: PatternSpacePoint[];
+  /** Runs that could not be projected into the stored fit, with the reason. */
+  unprojectable: { runId: string; label?: string; reason: string }[];
+}
+
 export interface WorkspaceSelection {
   experimentId?: string;
   runId?: string;

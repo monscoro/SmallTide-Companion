@@ -320,6 +320,7 @@
               <button id="inspect-tab-runs" type="button" class="tab active">Runs</button>
               <button id="inspect-tab-replay" type="button" class="tab">Replay</button>
               <button id="inspect-tab-compare" type="button" class="tab" title="Needs at least two runs">Compare</button>
+              <button id="inspect-tab-pattern" type="button" class="tab" title="PCA projection of observed routing patterns (fit once, project later runs into it)">Pattern space</button>
             </div>
           </div>
           <div id="inspect-pane-runs">
@@ -340,6 +341,21 @@
               <span class="hint">A renders left, B right — synchronized scrolling + word diff</span>
             </div>
             <div id="compare-result"></div>
+          </div>
+          <div id="inspect-pane-pattern" hidden>
+            <div class="row">
+              <button id="pattern-fit-btn" type="button" class="primary" disabled>Fit / refit pattern space</button>
+              <span id="pattern-status" class="status-text"></span>
+            </div>
+            <div id="pattern-summary" class="status-text"></div>
+            <div id="pattern-variance" class="pattern-variance"></div>
+            <canvas id="pattern-canvas" width="900" height="320" aria-label="Pattern space scatter plot (PC1 vs PC2)"></canvas>
+            <div id="pattern-points" class="pattern-points"></div>
+            <p class="epistemic-note">
+              Centered PCA of <strong>observed</strong> routing-share vectors (top-k window, window-only correlation).
+              Axes are linear combinations of layer×expert shares — a projection of observed routing patterns,
+              <strong>not</strong> the model's latent space; distance is not semantic distance.
+            </p>
           </div>
         </section>
         </div>

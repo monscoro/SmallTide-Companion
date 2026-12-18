@@ -63,6 +63,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     if (has) exportLink.href = `/api/experiments/${state.selectedExperimentId}/export`;
     // Sweep button enablement also depends on a valid range (see builder).
     updateSweepPreview();
+    el<HTMLButtonElement>("pattern-fit-btn").disabled = !has;
     // Workflow stepper + run-card availability follow the selection.
     renderStepper();
     for (const card of document.querySelectorAll<HTMLElement>(".run-mode")) {
@@ -112,14 +113,15 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     });
   }
 
-  // ---- inspect tabs: Runs / Replay / Compare ----
-  type InspectTab = "runs" | "replay" | "compare";
-  const INSPECT_TABS: InspectTab[] = ["runs", "replay", "compare"];
+  // ---- inspect tabs: Runs / Replay / Compare / Pattern space ----
+  type InspectTab = "runs" | "replay" | "compare" | "pattern";
+  const INSPECT_TABS: InspectTab[] = ["runs", "replay", "compare", "pattern"];
   function switchInspect(tab: InspectTab): void {
     for (const t of INSPECT_TABS) {
       el(`inspect-tab-${t}`).classList.toggle("active", t === tab);
       el(`inspect-pane-${t}`).hidden = t !== tab;
     }
+    if (tab === "pattern") void loadPatternSpace();
   }
   for (const t of INSPECT_TABS) {
     el(`inspect-tab-${t}`).addEventListener("click", () => switchInspect(t));
@@ -912,6 +914,227 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
 
   state.events.on("run.completed", () => {
     void refreshExperiments();
+  });
+
+  // ---- Pattern Space (M5 slice 2): fit once, project later runs into it ----
+  interface PatternFitShape {
+    id: string;
+    createdAt: string;
+    grid: { layerRows: number; expertsPerLayer: number };
+    runIds: string[];
+    components: number;
+    explainedVarianceRatio: number[];
+    note: string;
+  }
+  interface PatternPointShape {
+    runId: string;
+    label?: string;
+    status: string;
+    quality: string;
+    scores: number[];
+    inFit: boolean;
+  }
+  interface PatternViewShape {
+    fit: PatternFitShape | null;
+    points: PatternPointShape[];
+    unprojectable: { runId: string; label?: string; reason: string }[];
+  }
+  let patternView: PatternViewShape | undefined;
+  /** Canvas hit areas of the last draw (canvas pixels). */
+  let patternHit: { x: number; y: number; runId: string }[] = [];
+
+  const shortLabel = (p: { runId: string; label?: string }): string =>
+    p.label ?? p.runId.slice(0, 8);
+
+  async function loadPatternSpace(): Promise<void> {
+    const id = currentExperiment()?.id;
+    if (!id) {
+      patternView = undefined;
+      el("pattern-status").textContent = "Select an experiment to see its pattern space.";
+      renderPatternSpace();
+      return;
+    }
+    try {
+      patternView = (await api.getPatternSpace(id)) as unknown as PatternViewShape;
+      el("pattern-status").textContent = "";
+    } catch (err) {
+      patternView = undefined;
+      el("pattern-status").textContent = `could not load pattern space: ${(err as Error).message}`;
+    }
+    renderPatternSpace();
+  }
+
+  el<HTMLButtonElement>("pattern-fit-btn").addEventListener("click", async () => {
+    const id = currentExperiment()?.id;
+    if (!id) return;
+    const btn = el<HTMLButtonElement>("pattern-fit-btn");
+    btn.disabled = true;
+    el("pattern-status").textContent = "Fitting pattern space over the experiment's completed runs…";
+    try {
+      patternView = (await api.fitPatternSpace(id)) as unknown as PatternViewShape;
+      const fit = patternView.fit;
+      el("pattern-status").textContent = fit
+        ? `Fitted ${fit.runIds.length} run(s) on a ${fit.grid.layerRows}×${fit.grid.expertsPerLayer} grid · ${fit.components} component(s) · ${patternView.points.length} run(s) projected.`
+        : "No fit returned.";
+    } catch (err) {
+      el("pattern-status").textContent = `fit failed: ${(err as Error).message}`;
+    } finally {
+      btn.disabled = !currentExperiment();
+    }
+    renderPatternSpace();
+  });
+
+  function renderPatternSpace(): void {
+    const summary = el("pattern-summary");
+    const variance = el("pattern-variance");
+    const list = el("pattern-points");
+    variance.replaceChildren();
+    list.replaceChildren();
+    const view = patternView;
+    if (!view?.fit) {
+      summary.textContent = view
+        ? "No pattern space fitted for this experiment yet. “Fit” builds one shared PCA projection over its completed runs; later runs are projected into the same space."
+        : "";
+      drawPatternScatter();
+      return;
+    }
+    const fit = view.fit;
+    const ratios = fit.explainedVarianceRatio;
+    summary.textContent =
+      `grid ${fit.grid.layerRows}×${fit.grid.expertsPerLayer} · fitted ${fit.runIds.length} run(s) at ${fit.createdAt.replace("T", " ").slice(0, 16)} · ` +
+      `${view.points.length} run(s) projected (${view.points.filter((p) => !p.inFit).length} after the fit) · ${fit.components} component(s)`;
+    ratios.forEach((ratio, i) => {
+      const bar = document.createElement("div");
+      bar.className = "variance-bar";
+      const fill = document.createElement("div");
+      fill.className = "variance-fill";
+      fill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+      const label = document.createElement("span");
+      label.textContent = `PC${i + 1} ${(ratio * 100).toFixed(1)}%`;
+      bar.append(fill, label);
+      variance.append(bar);
+    });
+    for (const point of view.points) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = `pattern-point${point.inFit ? "" : " projected"}`;
+      const scores = point.scores
+        .map((s, i) => `PC${i + 1}=${s.toFixed(3)}`)
+        .join(" · ") || "no components";
+      row.textContent = `${shortLabel(point)} (${point.status}, ${point.quality}${point.inFit ? "" : ", projected"}) · ${scores}`;
+      row.title = "Replay this run's recording (never triggers inference)";
+      row.addEventListener("click", () => void showRunDetail(point.runId));
+      list.append(row);
+    }
+    for (const skipped of view.unprojectable) {
+      const row = document.createElement("div");
+      row.className = "hint";
+      row.textContent = `${shortLabel(skipped)} not projected: ${skipped.reason}`;
+      list.append(row);
+    }
+    drawPatternScatter();
+  }
+
+  function drawPatternScatter(): void {
+    const canvas = el<HTMLCanvasElement>("pattern-canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width;
+    const H = canvas.height;
+    const pad = 54;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0a0d0f";
+    ctx.fillRect(0, 0, W, H);
+    patternHit = [];
+    const view = patternView;
+    const points = (view?.points ?? []).filter((p) => p.scores.length >= 1);
+    if (!view?.fit || points.length === 0) {
+      ctx.fillStyle = "#8b98a5";
+      ctx.font = "13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        view?.fit ? "No run could be projected into this space." : "Fit a pattern space to see the projection.",
+        W / 2,
+        H / 2,
+      );
+      return;
+    }
+    const xs = points.map((p) => p.scores[0]);
+    const ys = points.map((p) => (p.scores.length > 1 ? p.scores[1] : 0));
+    const scale = (values: number[], from: number, to: number): ((v: number) => number) => {
+      let lo = Math.min(0, ...values);
+      let hi = Math.max(0, ...values);
+      if (hi - lo < 1e-12) {
+        lo -= 0.5;
+        hi += 0.5;
+      }
+      return (v) => from + ((v - lo) / (hi - lo)) * (to - from);
+    };
+    const sx = scale(xs, pad, W - pad);
+    const sy = scale(ys, H - pad, pad); // canvas y grows downwards
+    const ratios = view.fit.explainedVarianceRatio;
+    const pct = (i: number) => (ratios[i] !== undefined ? ` (${(ratios[i] * 100).toFixed(1)}%)` : "");
+
+    // Zero axes = the mean routing pattern of the fitted runs.
+    ctx.strokeStyle = "#2b3640";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, sy(0));
+    ctx.lineTo(W - pad, sy(0));
+    ctx.moveTo(sx(0), pad);
+    ctx.lineTo(sx(0), H - pad);
+    ctx.stroke();
+
+    ctx.fillStyle = "#8b98a5";
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`PC1${pct(0)} →`, W - pad, H - pad + 26);
+    ctx.textAlign = "left";
+    ctx.fillText(`↑ PC2${pct(1)}`, pad, pad - 12);
+    ctx.fillText("origin = mean routing pattern of the fitted runs", sx(0) + 6, sy(0) - 8);
+
+    const palette = ["#4f9dde", "#e0a63c", "#b48ce0", "#7bc47f", "#e06c5c", "#5cc9c0", "#d3d36b", "#e08ac2"];
+    points.forEach((p, i) => {
+      const x = sx(p.scores[0]);
+      const y = sy(p.scores.length > 1 ? p.scores[1] : 0);
+      const color = palette[i % palette.length];
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      if (p.inFit) {
+        ctx.fillStyle = color;
+        ctx.fill();
+      } else {
+        // Projected after the fit: hollow, so they are visibly not part of it.
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      if (p.status !== "completed") {
+        ctx.strokeStyle = "#e06c5c";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(shortLabel(p).slice(0, 18), x + 8, y + 4);
+      patternHit.push({ x, y, runId: p.runId });
+    });
+  }
+
+  el<HTMLCanvasElement>("pattern-canvas").addEventListener("click", (event) => {
+    const canvas = el<HTMLCanvasElement>("pattern-canvas");
+    const rect = canvas.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((event.clientY - rect.top) / rect.height) * canvas.height;
+    let best: { dist: number; runId: string } | undefined;
+    for (const hit of patternHit) {
+      const dist = Math.hypot(hit.x - x, hit.y - y);
+      if (dist < 12 && (!best || dist < best.dist)) best = { dist, runId: hit.runId };
+    }
+    if (best) void showRunDetail(best.runId);
   });
 
   // Stepper reacts to typing a draft and to sent chat messages (typed event).

@@ -143,3 +143,14 @@ a { color: var(--accent); }
 .run-mode-body .row { margin: 0; }
 .run-mode-body label { font-size: 12px; color: var(--muted); }
 .run-mode-foot { margin-top: auto; display: flex; justify-content: flex-end; }
+
+/* ---- pattern space (M5 slice 2) ---- */
+#pattern-canvas { width: 100%; height: 320px; background: #0a0d0f; border: 1px solid var(--border); border-radius: 6px; margin: 8px 0; display: block; }
+.pattern-variance { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; max-width: 420px; }
+.variance-bar { position: relative; height: 16px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+.variance-fill { position: absolute; inset: 0 auto 0 0; background: rgba(79, 157, 222, 0.45); }
+.variance-bar span { position: relative; font-size: 11px; color: var(--muted); padding: 0 6px; line-height: 16px; }
+.pattern-points { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.pattern-point { text-align: left; font-size: 12px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); color: var(--fg, #d7dee6); cursor: pointer; }
+.pattern-point:hover { border-color: var(--accent); }
+.pattern-point.projected { border-style: dashed; color: var(--muted); }

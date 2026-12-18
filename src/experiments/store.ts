@@ -17,6 +17,7 @@ import {
   type ExperimentExport,
   type ExperimentRun,
   type FrozenInput,
+  type PatternSpaceFit,
   type PresetScope,
   type SettingsPreset,
 } from "../contracts/experiment.js";
@@ -27,6 +28,8 @@ interface StoreDocument {
   experiments: Experiment[];
   runs: ExperimentRun[];
   presets: SettingsPreset[];
+  /** One persisted Pattern-Space fit per experiment (M5 slice 2). */
+  patternSpaceFits: PatternSpaceFit[];
 }
 
 const BUILTIN_AT = "2026-12-18T00:00:00.000Z";
@@ -113,7 +116,6 @@ export class JsonExperimentStore {
   #doc?: StoreDocument;
   #loadPromise?: Promise<StoreDocument>;
   #saveChain: Promise<void> = Promise.resolve();
-
   constructor(dataDir: string) {
     this.#file = join(dataDir, "store.json");
   }
@@ -130,6 +132,7 @@ export class JsonExperimentStore {
         // Migration: stores created before presets (or before later
         // built-ins/scopes) existed gain any missing built-ins; presets
         // without a scope are generation-scoped.
+        if (!Array.isArray(parsed.patternSpaceFits)) parsed.patternSpaceFits = [];
         if (!Array.isArray(parsed.presets)) {
           parsed.presets = structuredClone(BUILTIN_PRESETS);
         } else {
@@ -152,6 +155,7 @@ export class JsonExperimentStore {
             experiments: [],
             runs: [],
             presets: structuredClone(BUILTIN_PRESETS),
+            patternSpaceFits: [],
           };
         } else {
           throw new Error(
@@ -252,8 +256,44 @@ export class JsonExperimentStore {
     if (idx < 0) return false;
     doc.experiments.splice(idx, 1);
     doc.runs = doc.runs.filter((r) => r.experimentId !== id);
+    doc.patternSpaceFits = doc.patternSpaceFits.filter((f) => f.experimentId !== id);
     await this.#save();
     return true;
+  }
+
+  async getPatternSpaceFit(experimentId: string): Promise<PatternSpaceFit | undefined> {
+    const fit = (await this.#load()).patternSpaceFits.find((f) => f.experimentId === experimentId);
+    return fit ? structuredClone(fit) : undefined;
+  }
+
+  /** Replaces the experiment's previous fit: one space per experiment, bounded growth. */
+  async savePatternSpaceFit(fit: PatternSpaceFit): Promise<void> {
+    const doc = await this.#load();
+    doc.patternSpaceFits = doc.patternSpaceFits.filter((f) => f.experimentId !== fit.experimentId);
+    doc.patternSpaceFits.push(structuredClone(fit));
+    await this.#save();
+  }
+
+  /**
+   * Marks runs still "running" from a previous process as failed. Jobs live in
+   * memory only, so after a restart no run can actually be running; leaving it
+   * "running" forever would misreport an interrupted run as in progress.
+   * Returns the number of reconciled runs.
+   */
+  async reconcileInterruptedRuns(): Promise<number> {
+    const doc = await this.#load();
+    const interrupted = doc.runs.filter((r) => r.status === "running");
+    if (interrupted.length === 0) return 0;
+    const now = new Date().toISOString();
+    for (const run of interrupted) {
+      run.status = "failed";
+      run.cancelledVia = "companion-restart";
+      run.error =
+        "interrupted: the companion restarted while this run was in progress; no result was recorded";
+      run.completedAt = now;
+    }
+    await this.#save();
+    return interrupted.length;
   }
 
   async listPresets(): Promise<SettingsPreset[]> {
