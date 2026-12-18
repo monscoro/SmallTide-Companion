@@ -79,6 +79,14 @@
 - **M4 damit komplett:** Timeline (Slice 1), Zwei-Runs-Vergleich (Slice 2), Alignment (Slice 3) — plus durchgängig Shared Selection. Restlimitationen sind Upstream-Gaps, keine Companion-TODOs mehr in M4.
 - **Nächster Schritt:** M5 Slice 1 (Routing-Feature-Extraktion als reines Analysis-Modul + Tests).
 
+## 2026-12-18 — Post-M4: Controls-Erweiterung, WebResearch-Tools, Presets
+
+- **Generation Controls erweitert:** `reasoning_budget` (nur Qwen4, Capability `param.reasoningBudget` neu in allen Profilen), `cache_prompt`-Toggle, Stop-Sequenzen (Komma-getrennt). Wire-Gating per Profil unit-getestet (Inkling: kein `seed`/`reasoning_budget`; GLM: nur temp/top_p/max_tokens/cache). SSE-Parser um `delta.tool_calls`-Fragmente erweitert.
+- **WebResearch-Tools (opt-in, `--webtools`/`STC_WEB_TOOLS=1`, default aus):** serverseitige Ausführung (`src/server/webtools.ts`) von `web_search` (DuckDuckGo HTML, best-effort-Parsing), `web_fetch` (öffentliche Seiten → Text, Redirects werden nicht gefolgt), `research_request` (Wikipedia-OpenSearch, arXiv-API, HN-Algolia). SSRF-Guard: nur http(s), keine Credentials, Host muss ausschließlich auf öffentliche IPs auflösen (Rest-TOCTOU im Code dokumentiert), Timeouts + Byte/Char-Caps. Chat-Loop im UI assembliert gestreamte Tool-Calls (Index-Merge), führt sie sequentiell aus, speist Ergebnisse als `tool`-Messages zurück (max. 5 Runden); Tool-Aktivität wird im Chat geloggt. **Bewusst nicht in Recorded Experiments:** Live-Daten sind nicht einfrierbar — UI sagt das explizit statt still zu scheitern.
+- **Live-Verifikation der Tools:** Search + Wikipedia lieferten Echt-Ergebnisse; Fetch auf `127.0.0.1:7606` wurde verweigert; voller Loop: Suche „latest stable Rust“ → Fetch releases.rs (12.046 Zeichen extrahiert) → Antwort „1.100.1“ mit Quellentitel. Dabei ein Guard-Bug gefunden+gefixt: IPv6-Regex verlangte 2 statt 4 Hex-Ziffern im ersten Hextet und lehnte legitime Global-Unicast-Adressen (GitHub Pages/Fastly) ab — Regressionstests mit echten Präfixen ergänzt.
+- **Settings-Presets:** Store um `presets` erweitert (Migration: Alt-Stores bekommen Built-ins beim Laden), 6 Built-ins read-only (409 bei Modify/Delete, Save-as ist der Weg), eigene Presets mit CRUD + Namens-Eindeutigkeit. API `/api/presets`. UI: linke Sidebar im Experiments-Panel mit Apply/Save current/Update/Delete; Apply schreibt in die Generation Controls (diese gelten für Chat + neu eingefrorene Experimente).
+- **Verifikation:** Typecheck grün, 64/64 Tests (13 Files), Build grün, Smoke 21/21 (inkl. Tools-aus-403 und Preset-Seeding). Companion läuft mit `--webtools` auf :8080 gegen :7606.
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |

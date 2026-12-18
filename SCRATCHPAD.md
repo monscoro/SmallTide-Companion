@@ -108,6 +108,14 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] UI: Alignment-Block (Run A) mit Zeichenposition/Band/Segment/Snippet (textContent), Toggle
 - [x] Verifikation: 44/44 Tests, Smoke 17/17, Live-Run `m4-slice3-check` (Segmente rekonstruieren Output exakt, Alignment an Routen-Mitte plausibel)
 
+## Post-M4: Controls + WebResearch-Tools + Presets ✅ (2026-12-18)
+
+- [x] Controls: reasoning_budget (Qwen4), cache_prompt, stop — capability-gegated, Wire-Tests pro Profil (unsupported wird nie gesendet); SSE `tool_calls`-Parsing + Test
+- [x] WebTools serverseitig (`src/server/webtools.ts`): web_search/web_fetch/research_request; SSRF-Guard (public IPs only, keine Redirects, Caps/Timeouts), IPv6-Regex-Bug live gefunden+gefixt+getestet; API `/api/tools` nur mit `--webtools` (403 sonst), Health-Flag
+- [x] Chat-Tool-Loop (≤5 Runden, Index-Merge der Fragmente, Tool-Log im Chat); Record-Modus bei Tools explizit deaktiviert + begründet (Live-Daten nicht einfrierbar)
+- [x] Presets: Store-Migration + 6 Built-ins (immutable), CRUD-API, Sidebar im Experiments-Panel (Apply/Save/Update/Delete), Integrationstests
+- [x] Verifikation: 64/64 Tests, Smoke 21/21, Live-Loop Qwen4: Search→Fetch(releases.rs)→Antwort mit Zitat; Companion läuft mit `--webtools` auf :8080
+
 ## Nächste Schritte
 
 - [ ] **M5 Slice 1**: Routing-Feature-Extraktion (Layer×Expert-Frequenzen/Shares, Diversität, Co-Occurrence aus Recordings) als reines Analysis-Modul + Tests gegen Live-/Mock-Fixtures

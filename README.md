@@ -21,9 +21,16 @@ patches, forks, or instruments SmallTide.
 
 - **Streaming chat** with reasoning view, stop button (abort propagates
   upstream, labelled client-abort), and capability-gated generation
-  controls (temperature, top-p, top-k, seed, thinking temperature, …).
-  Unsupported parameters per engine flavour are disabled and never sent —
-  e.g. `seed` is only offered for Qwen4, because Inkling-2/GLM-5 ignore it.
+  controls (temperature, thinking temperature, top-p, top-k, seed,
+  reasoning budget, max tokens, repetition penalty, cache-prompt, stop
+  sequences). Unsupported parameters per engine flavour are disabled and
+  never sent — e.g. `seed` is only offered for Qwen4, because
+  Inkling-2/GLM-5 ignore it.
+- **Optional web research tools** (off by default, `--webtools`): the model
+  can call `web_search`, `web_fetch` and `research_request`
+  (Wikipedia/arXiv/HackerNews) from the chat; the companion executes them
+  server-side with SSRF guards and feeds results back into the loop.
+  See “Web research tools” below.
 - **Connection & capability discovery**: health, served model, engine
   profile (inkling2/qwen4/glm5/mock), and a transparent capability table
   (supported / unsupported / unknown, with evidence notes).
@@ -32,7 +39,9 @@ patches, forks, or instruments SmallTide.
   telemetry recorder** that polls independently of the browser tab — plus
   the stock upstream expert-map page proxied unchanged in an iframe.
 - **Recorded experiments**: freeze a prompt + settings, then run baseline /
-  repeats / parameter sweeps / prompt variants. Every run persists exact
+  repeats / parameter sweeps / prompt variants. **Settings presets** (left
+  sidebar) ship built-in and can be modified and saved under your own name
+  for reuse across chats and experiments. Every run persists exact
   input, requested vs. effective settings (with provenance), streamed
   output, timings, and raw + normalized routing telemetry with explicit
   observation quality and correlation labelling (`window-only` — upstream
@@ -102,6 +111,27 @@ in the Capabilities panel. Headlines:
 
 Full matrix: [`docs/compatibility/CAPABILITY_MATRIX.md`](docs/compatibility/CAPABILITY_MATRIX.md) ·
 upstream gaps & proposals: [`docs/upstream/UPSTREAM_GAPS.md`](docs/upstream/UPSTREAM_GAPS.md)
+
+## Web research tools (opt-in)
+
+```bash
+npm start -- --webtools        # or STC_WEB_TOOLS=1
+```
+
+With the flag set, the chat panel shows a “web research tools” toggle.
+When on, the companion offers the model three function tools
+(`web_search` via DuckDuckGo HTML, `web_fetch` for public pages → text,
+`research_request` for Wikipedia/arXiv/HackerNews), executes calls
+server-side, and loops results back until the model answers (tool
+activity is shown in the chat). Live-verified against Qwen4 tool-calling.
+
+Guardrails: disabled by default; http(s) public URLs only (private,
+loopback, link-local and mixed-resolution hosts refused; redirects not
+followed); timeouts and size caps bound every fetch. Tool results are
+**live external data**: exchanges using tools are deliberately *not*
+recorded into experiments (they could not be frozen/replayed honestly) —
+the UI says so when you try. Search-result parsing is best-effort against
+third-party markup/APIs and may degrade if they change.
 
 ## Development
 

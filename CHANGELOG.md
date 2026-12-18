@@ -8,6 +8,19 @@ is the companion's own (independent of SmallTide's).
 
 ### Added
 
+- Generation Controls expanded: reasoning budget (Qwen4), cache-prompt
+  toggle and stop sequences — all capability-gated like the existing fields
+  (unsupported values are never sent upstream).
+- Opt-in **web research tools** (`--webtools` / `STC_WEB_TOOLS=1`): chat can
+  offer `web_search`, `web_fetch` and `research_request`
+  (Wikipedia/arXiv/HackerNews); calls execute server-side with SSRF guards
+  (public IPs only, no redirects, timeouts/caps) and loop back into the
+  conversation. Default off; tool exchanges are not recorded into
+  experiments (live external data cannot be frozen honestly).
+- **Settings presets** in the Experiments panel (left sidebar): six built-ins
+  (read-only) plus your own presets — apply to the Generation controls,
+  save the current controls under a new name, update or delete your own.
+  Persisted server-side with the experiment store.
 - **M4 slice 1 — recorded-run timeline** in the expert-map panel: switch the
   map source from *Live telemetry* to a *Recorded run*, scrub through its
   recorded routes (prev/next + slider, single-pass or cumulative view),

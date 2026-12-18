@@ -181,6 +181,13 @@ deltas/refinements vs. the source-only baseline:
   sequence gaps; collected routes (131–263) are fewer than emitted tokens
   because speculative intermediate rows are omitted upstream.
 
+- Tool calling: streamed `delta.tool_calls` fragments (index/id/function)
+  confirmed live; a full search→fetch→answer loop through the companion's
+  opt-in `--webtools` completed against this server.
+- One guard bug was caught live: the companion's SSRF check initially
+  rejected legitimate IPv6 global-unicast answers (first-hextet regex);
+  fixed + regression-tested (GitHub Pages / Fastly ranges).
+
 Still **not** runtime-verified: Inkling-2 and GLM-5 flavours, non-loopback
 token-text behaviour, ring-overflow gap rates under long/fast generation,
 and any polling-overhead number.

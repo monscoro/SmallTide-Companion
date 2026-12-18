@@ -49,6 +49,15 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
   a text snippet window. Older runs without segments fall back to an
   explicitly labelled assumed order (reasoning before content). No exact
   token alignment is claimed anywhere (see ST-GAP-001/002).
+- **Post-M4 additions (2026-12-18)**: Generation Controls expanded
+  (reasoning budget, cache-prompt, stop sequences — capability-gated,
+  never sent when unsupported, wire-tested per profile); opt-in
+  **web research tools** (`--webtools`, default off): server-side
+  `web_search`/`web_fetch`/`research_request` with SSRF guards + a chat
+  tool-call loop (live-verified against Qwen4: search→fetch→answer;
+  tool exchanges are deliberately not recorded into experiments);
+  **settings presets** (6 built-ins + own, CRUD via `/api/presets`,
+  sidebar in Experiments, apply/save/update/delete).
 
 ## Incomplete functionality
 
@@ -101,14 +110,20 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 10 files, **44 tests pass** (unit: SSE, normalization,
-  collector, analysis, timeline/compare/alignment helpers, store, recorder
-  terminal-merge + segments regression; integration: companion ↔ mock
-  upstream incl. recording, replay-no-inference, repeat job, compare,
-  export, origin guard).
+- `npm test` — 13 files, **64 tests pass** (unit: SSE incl. tool_calls,
+  normalization, collector, analysis, timeline/compare/alignment helpers,
+  wire-settings gating per profile, webtools SSRF/parsing/execution with
+  fake fetch, store, recorder terminal-merge + segments, presets;
+  integration: companion ↔ mock upstream incl. recording,
+  replay-no-inference, repeat job, compare, export, preset CRUD,
+  tools-disabled 403, origin guard).
 - `npm run build` — pass (tsc + Vite).
-- `npm run smoke` — 17/17 PASS against `--mock` (incl. timeline + compare +
-  alignment controls and recorded output segments).
+- `npm run smoke` — 21/21 PASS against `--mock` (incl. timeline/compare/
+  alignment/webtools-toggle/presets presence, tools-off 403, presets seeded).
+- **Live webtools loop @ Qwen4 (:7606, --webtools)**: web_search and
+  Wikipedia returned real results; private-target fetch refused; full loop
+  search→fetch(releases.rs, 12k chars)→answer with citation completed.
+  (One live bug found+fixed along the way: IPv6 global-unicast regex.)
 - **Live Qwen4 verification** @ 127.0.0.1:7606 — 23/25 scripted checks pass
   (2 "failures" were model behaviour: budget consumed by reasoning), plus
   post-fix recorded run confirming `finishReason`/`usage` preservation.

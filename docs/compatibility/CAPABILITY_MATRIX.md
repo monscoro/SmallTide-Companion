@@ -23,6 +23,7 @@ Inkling-2 and GLM-5 remain source-verified only.
 | `models.list` (GET /v1/models) | supported | supported | supported | supported | S; Qwen4 R (entry carries `context_length`/`max_model_len`, no `owned_by`) |
 | `chat.streaming` (SSE) | supported | supported | supported | supported | S; Qwen4 R; M (integration) |
 | `chat.nonstreaming` | supported | supported | supported | supported | S |
+| `tools` (function calling) | supported | supported | supported | supported (never emits calls) | S; Qwen4 R (delta.tool_calls streaming + full loop live-verified 2026-12-18); companion sends tools only with --webtools + UI toggle |
 | `completions` (/v1/completions) | supported | supported | unsupported | supported | S |
 | `expertMap.page` (GET /expert-map) | supported, read-only | supported, read-only | unsupported | supported (simulated page) | S |
 | `expertMap.json` (GET /v1/expert-map v3) | supported, read-only | supported, read-only | unsupported | supported (simulated v3) | S; Qwen4 R (v3, 40×256, compact `p`, `states_hash` elision all confirmed); M |
