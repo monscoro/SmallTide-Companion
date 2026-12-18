@@ -66,6 +66,7 @@ textarea { width: 100%; resize: vertical; }
 .tabs .tab { border-radius: 5px 5px 0 0; }
 .tabs .tab.active { background: #1d4e6e; border-color: var(--accent); }
 #expert-canvas { width: 100%; height: 320px; background: #0a0d0f; border: 1px solid var(--border); border-radius: 6px; }
+#expert-tl-range { flex: 1; min-width: 120px; }
 #stock-frame { width: 100%; height: 520px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 .runs-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .runs-table th, .runs-table td { border: 1px solid var(--border); padding: 4px 7px; text-align: left; vertical-align: top; }

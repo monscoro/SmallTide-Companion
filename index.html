@@ -49,6 +49,26 @@
         </div>
         <div id="expert-companion">
           <div class="row">
+            <label>Source
+              <select id="expert-source">
+                <option value="live">Live telemetry</option>
+                <option value="recorded">Recorded run (timeline)</option>
+              </select>
+            </label>
+            <select id="expert-run-select" hidden aria-label="Recorded run"></select>
+            <span id="expert-run-hint" class="status-text"></span>
+          </div>
+          <div id="expert-timeline" hidden>
+            <div class="row">
+              <button id="expert-tl-prev" type="button">Prev route</button>
+              <input id="expert-tl-range" type="range" min="0" max="0" value="0" aria-label="Timeline position" />
+              <button id="expert-tl-next" type="button">Next route</button>
+              <label class="checkbox"><input id="expert-tl-cumulative" type="checkbox" /> cumulative up to position</label>
+            </div>
+            <div id="expert-timeline-label" class="status-text">No recorded run loaded.</div>
+            <p class="epistemic-note" id="expert-correlation-note" hidden></p>
+          </div>
+          <div class="row">
             <label>View
               <select id="expert-mode">
                 <option value="residency">Residency</option>
