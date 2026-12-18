@@ -15,6 +15,12 @@ is the companion's own (independent of SmallTide's).
   window-only correlation caveat in-panel. Selecting a run in Experiments
   loads it here too (shared selection state); scrubbing emits timeline/token
   selection events. No live engine needed while scrubbing.
+- **M4 slice 2 — two-run timeline comparison**: pick a comparison run B and
+  scrub both recordings together (synced by *relative* position, or B
+  independently), switch between difference map (both / only-A / only-B /
+  missed), side-by-side frames and A/B-only views, and read the per-frame
+  pick-set Jaccard next to the caveats. Different grid dimensions fall back
+  to side-by-side with an explicit note instead of a fake overlay.
 
 ### Fixed
 

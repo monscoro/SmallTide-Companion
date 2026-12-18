@@ -94,10 +94,17 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Shared Selection: `run.selected` aus Experiments → Timeline lädt mit; Scrubben → `timeline.positionChanged`/`token.selected`; Canvas-Klick meldet Frame-Pick + kumulative Picks
 - [x] Smoke erweitert (Timeline-Controls + Routen im Run), 14/14; Live-UI auf :8080 mit neuem Build, 4 Live-Runs im Picker (größter: 263 Routen scrub-bereit)
 
+## M4 Slice 2 — Zwei-Runs-Vergleich ✅ (2026-12-18)
+
+- [x] Helfer: `classifyCell` (missed-Präzedenz), `pickSetAt`, `jaccardSets`, `indexFraction`/`indexAtFraction` + 7 Tests (Off-by-one im Cumulative-Pfad gefunden+gefixt)
+- [x] UI: Run-B-Picker, Difference/Side-by-Side/A-only/B-only, Sync per relativer Position (Toggle → eigener B-Scrubber), Legende, Frame-Jaccard-Label, Grid-Mismatch-Fallback mit Hinweis
+- [x] Canvas-Klicks kontextsensitiv (Zellklasse bzw. Seite A/B), Selection mit `comparisonRunId`
+- [x] Verifikation: 37/37 Tests, Smoke 15/15, Live-UI :8080 (A 263 vs. B 118 Routen, beide 40×256, Frame-0-Jaccard ≈ 0.221 über API-Daten)
+
 ## Nächste Schritte
 
-- [ ] **M4 Slice 2**: Zwei-Runs-Differenz in der Timeline (synchron scrubben, nur-in-einem-Run-Picks hervorheben; Overlap-Metriken existieren)
-- [ ] Danach M4 Rest (Segment-Alignment mit Unsicherheit) → M5 (Feature-Vektoren, PCA Routing Pattern Space)
+- [ ] **M4 Slice 3**: Output↔Route-Alignment — nur relativ (Fortschritts-Fraktion), immer als approximativ gelabelt (Fed-in-Token-Semantik, ausgelassene Speculative-Rows, keine Token-IDs für Output-Text; ST-GAP-001/002). Keine exakten Segment-Behauptungen.
+- [ ] Danach **M5 Slice 1**: Routing-Feature-Vektoren + PCA *Routing Pattern Space* (reines Analysis-Modul zuerst)
 - [ ] Live-Backlog: Inkling-2/GLM-5-Pass, Ring-Overflow, Overhead-A/B
 
 ## Offene Fragen / Blocker

@@ -1,14 +1,14 @@
 # Development Status
 
 _Last updated: 2026-12-18 (v0.1.0 + live Qwen4 verification & terminal-event
-bugfix + M4 slice 1 recorded-run timeline). Read with `AGENTS.md` and
+bugfix + M4 slices 1–2 timelines). Read with `AGENTS.md` and
 `SCRATCHPAD.md` at session start._
 
 ## Current milestone
 
-**M3 complete; M4 slice 1 (recorded-run timeline) done, M4 continues.**
+**M3 complete; M4 slices 1–2 (recorded timeline + two-run compare) done.**
 Repository is in a working, testable state: `npm run typecheck`,
-`npm test` (30 tests), `npm run build`, and `npm run smoke` (14 checks)
+`npm test` (37 tests), `npm run build`, and `npm run smoke` (15 checks)
 all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
@@ -35,13 +35,21 @@ all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
   selection sync (`run.selected` from Experiments loads the same run here;
   scrubbing emits `timeline.positionChanged`/`token.selected`).
   Pure helpers in `src/analysis/timeline.ts` (unit-tested).
+- **M4 slice 2** — two-run timeline comparison: optional run B with sync by
+  *relative* position (absolute indexes across different-length, window-only
+  recordings would fake alignment), difference map (both/only-A/only-B/
+  missed cell classes, cumulative-aware), side-by-side frames, A/B-only
+  views, per-frame pick-set Jaccard in the label, separate B scrubber when
+  sync is off. Grid-dimension mismatch falls back to side-by-side with an
+  explicit note (no fake overlay).
 
 ## Incomplete functionality
 
-- **M4 (rest)**: routing-difference map between two recorded runs,
-  output-segment→route alignment views (must show alignment uncertainty;
-  routes alone cannot align exactly — see ST-GAP-001/002), deeper shared
-  selection (e.g. timeline position ↔ run-detail output highlighting).
+- **M4 (rest)**: output-segment→route alignment view (must show alignment
+  uncertainty; routes alone cannot align exactly — see ST-GAP-001/002),
+  deeper shared selection (e.g. timeline position ↔ run-detail output
+  highlighting), independent (unsynced) per-run scrubbing already works via
+  the B slider when sync is off.
 - **M5**: routing feature extraction → PCA *Routing Pattern Space*,
   variance distributions, routing-oriented prompt exploration workflow.
 - **M6 remainder**: live verification campaign, example experiment pack,
@@ -87,13 +95,13 @@ all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 8 files, **30 tests pass** (unit: SSE, normalization,
-  collector, analysis, timeline helpers, store, recorder terminal-merge
-  regression; integration: companion ↔ mock upstream incl. recording,
-  replay-no-inference, repeat job, compare, export, origin guard).
+- `npm test` — 9 files, **37 tests pass** (unit: SSE, normalization,
+  collector, analysis, timeline + compare helpers, store, recorder
+  terminal-merge regression; integration: companion ↔ mock upstream incl.
+  recording, replay-no-inference, repeat job, compare, export, origin guard).
 - `npm run build` — pass (tsc + Vite).
-- `npm run smoke` — 14/14 PASS against `--mock` (incl. timeline controls
-  present + recorded routes available for the timeline).
+- `npm run smoke` — 15/15 PASS against `--mock` (incl. timeline + compare
+  controls present + recorded routes available for the timeline).
 - **Live Qwen4 verification** @ 127.0.0.1:7606 — 23/25 scripted checks pass
   (2 "failures" were model behaviour: budget consumed by reasoning), plus
   post-fix recorded run confirming `finishReason`/`usage` preservation.
@@ -102,9 +110,13 @@ all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Next recommended task
 
-1. **M4 slice 2:** two-run routing comparison inside the timeline —
-   scrub run A and run B in sync (or side-by-side frames), highlight
-   picks present in only one run, keep the window-only caveat visible.
-   The existing compare metrics (`routingOverlap`) already feed this.
-2. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
+1. **M4 slice 3:** output↔route alignment view — map a run's output text
+   progress onto timeline positions *relatively* (fraction of routes vs.
+   fraction of chunks/chars), always labelled approximate: route tokens are
+   fed-in tokens (predict the next token), speculative rows are omitted,
+   and no token ids exist for emitted text (ST-GAP-001/002). No exact
+   segment claims.
+2. Then **M5 slice 1:** routing feature extraction + PCA *Routing Pattern
+   Space* over recorded experiments (pure analysis module first).
+3. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
    ring-overflow rates, controlled polling-overhead A/B.

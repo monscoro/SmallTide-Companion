@@ -62,6 +62,14 @@
 - **Verifikation:** Typecheck grün, 30/30 Tests, Build grün, Smoke 14/14; Live-Gegenprobe über die neu gestartete UI (8080 gegen :7606): Timeline-Controls im HTML, 4 Live-Runs im Picker, größter Run mit 263 Routen (320 Picks/Route, 40×256-Grid) scrub-bereit. Companion läuft mit neuem Build weiter auf :8080.
 - **Nächster Schritt:** M4 Slice 2 — Zwei-Runs-Vergleich in der Timeline (synchron scrubben / Differenzen hervorheben), gespeist aus den vorhandenen Overlap-Metriken.
 
+## 2026-12-18 — M4 Slice 2: Zwei-Runs-Vergleich in der Timeline
+
+- Design-Entscheidungen: Sync erfolgt über **relative Position** (Index-Fraktion), nicht absolute Indizes — unterschiedlich lange, nur fenster-korrelierte Recordings haben keine beweisbare Index-Alignment; absolute Paarung würde falsche Exaktheit suggerieren. Unterschiedliche Grid-Dimensionen (z. B. andere Modelle) → kein Fake-Overlay, sondern Side-by-Side mit explizitem Hinweis im Label.
+- UI: Vergleichs-Run-B-Picker, Ansichten *Difference Map / Side by side / A only / B only*, Sync-Toggle (aus = eigener B-Scrubber), Legende (both/onlyA/onlyB/missed), Label mit beiden Positionen/Seqs + Frame-Pickset-Jaccard (kumulativ-aware) + B-Telemetrie-Qualität. Canvas-Klicks melden im Difference-Modus die Zellklasse, im Side-by-Side die jeweilige Seite; Selection emittiert `comparisonRunId` mit.
+- Pure Helfer erweitert (`classifyCell`, `pickSetAt`, `jaccardSets`, `indexFraction`/`indexAtFraction`) + 7 Tests. Dabei einen Off-by-one im kumulativen `pickSetAt` gefunden+gefixt (Test fing ihn sofort). Missed-Picks behalten im Difference-Map Rot-Präzedenz statt wie normale Picks auszusehen; im kumulativen Modus ist Missed nicht darstellbar (im Label vermerkt über „cumulative sets“).
+- **Verifikation:** Typecheck grün, 37/37 Tests, Build grün, Smoke 15/15; Live-Gegenprobe auf :8080 (neuer Build): Compare-Controls im UI, Live-Runs A=`post-fix-check` (263 Routen) vs. B=`repeat-1` (118 Routen), beide 40×256 → Difference-Map aktivierbar, Frame-0-Jaccard über API-Daten ≈ 0.221.
+- **Nächster Schritt:** M4 Slice 3 (Output↔Route-Alignment nur relativ/approximativ, mit Unsicherheits-Anzeige) oder direkt M5-Slice 1 (Feature-Vektoren + PCA Pattern Space).
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |
@@ -70,6 +78,6 @@
 | M1 | Working Companion | ✅ 2026-12-18 (live-Verifikation ausstehend) |
 | M2 | Recorded Experiments | ✅ 2026-12-18 |
 | M3 | Controlled Variance | ✅ 2026-12-18 (v0.1.0) |
-| M4 | Interactive Expert Map | 🔄 Slice 1 (Recorded-Timeline) 2026-12-18; Slice 2 (Zwei-Runs-Differenz) offen |
+| M4 | Interactive Expert Map | 🔄 Slices 1–2 (Timeline + Zwei-Runs-Vergleich) 2026-12-18; Slice 3 (Alignment) offen |
 | M5 | Routing-Pattern Analysis | ⏳ geplant (Groundwork in `analysis/routing.ts`) |
 | M6 | Documentation & Release Readiness | 🔄 v0.1.0-Doku fertig; Live-Verifikation + Beispiel-Experimente offen |
