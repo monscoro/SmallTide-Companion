@@ -15,6 +15,8 @@ let upstream: Server;
 let upstreamUrl: string;
 let chatHits = 0;
 let routeSeq = 0;
+/** When true the fake upstream answers chat completions with 500, simulating a crashed engine. */
+let failChat = false;
 
 let companion: ReturnType<typeof createCompanionApp>;
 let base: string;
@@ -67,6 +69,10 @@ function mockUpstream(): Server {
     }
     if (url.pathname === "/v1/chat/completions" && req.method === "POST") {
       chatHits++;
+      if (failChat) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "simulated upstream crash" }));
+      }
       let body = "";
       req.on("data", (c) => (body += c));
       req.on("end", () => {
@@ -291,6 +297,43 @@ describe("companion API against mock SmallTide upstream", () => {
     };
     expect(exported.experiment.id).toBe(exp.id);
     expect(exported.runs).toHaveLength(3);
+  });
+
+  it("a failed run fails the job and stops further steps instead of reporting completion", async () => {
+    const createRes = await fetch(`${base}/api/experiments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "failure", messages: [{ role: "user", content: "fail please" }] }),
+    });
+    const exp = (await createRes.json()) as { id: string };
+    failChat = true;
+    try {
+      const jobRes = await fetch(`${base}/api/experiments/${exp.id}/repeat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ count: 3 }),
+      });
+      const job = (await jobRes.json()) as { id: string };
+      let state: { status: string; completed: number; error?: string } | undefined;
+      for (let i = 0; i < 50; i++) {
+        state = (await (await fetch(`${base}/api/jobs/${job.id}`)).json()) as typeof state;
+        if (state && state.status !== "running" && state.status !== "queued") break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      expect(state?.status).toBe("failed");
+      expect(state?.completed).toBe(0);
+      expect(String(state?.error)).toMatch(/crash|failed|error/i);
+      // The loop stopped after the first failed step: exactly one run exists.
+      const experiments = (await (await fetch(`${base}/api/experiments`)).json()) as Array<{
+        id: string;
+        runs: Array<{ status: string }>;
+      }>;
+      const runs = experiments.find((e) => e.id === exp.id)?.runs ?? [];
+      expect(runs).toHaveLength(1);
+      expect(runs[0].status).toBe("failed");
+    } finally {
+      failChat = false;
+    }
   });
 
   it("presets: builtins seeded, own CRUD works, builtins immutable", async () => {

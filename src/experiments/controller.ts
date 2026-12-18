@@ -146,11 +146,25 @@ export class ExperimentController {
             },
           });
           job.runIds.push(run.id);
-          job.completed++;
           job.currentRunId = undefined;
           job.updatedAt = new Date().toISOString();
+          // The recorder records a failed run and returns it instead of
+          // throwing. Counting it as done and continuing would hammer a dead
+          // upstream and report "completed" at the end (seen with a crashed
+          // engine) — so stop, and say why.
+          if (run.status !== "completed") {
+            if (run.status === "cancelled" && job.cancelRequested) {
+              job.status = "cancelled";
+            } else {
+              job.status = "failed";
+              job.error = `run "${step.label}" ${run.status}: ${run.error ?? "unknown error"}`;
+            }
+            break;
+          }
+          job.completed++;
+          job.updatedAt = new Date().toISOString();
         }
-        if (job.status !== "cancelled") job.status = "completed";
+        if (job.status === "running") job.status = "completed";
       } catch (err) {
         job.status = "failed";
         job.error = err instanceof Error ? err.message : String(err);

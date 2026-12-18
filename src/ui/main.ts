@@ -58,6 +58,18 @@ function renderCapabilities(payload: Record<string, unknown>): void {
 
 type AnyRecord = Record<string, unknown>;
 
+let connectionRefreshInFlight = false;
+/** Background re-check: an upstream that crashed must turn the header red without a manual Refresh. */
+async function refreshConnectionSafely(): Promise<void> {
+  if (connectionRefreshInFlight) return; // a dead upstream makes /api/health wait ~2.5 s
+  connectionRefreshInFlight = true;
+  try {
+    await refreshConnection();
+  } finally {
+    connectionRefreshInFlight = false;
+  }
+}
+
 async function refreshConnection(): Promise<void> {
   try {
     const health = await api.health();
@@ -138,6 +150,7 @@ function init(): void {
   el<HTMLButtonElement>("refresh-btn").addEventListener("click", () => void refreshConnection());
 
   void refreshConnection();
+  setInterval(() => void refreshConnectionSafely(), 10_000);
 }
 
 init();

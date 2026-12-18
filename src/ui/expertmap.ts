@@ -602,6 +602,12 @@ export function initExpertMap(state: CompanionState): void {
         frequency.clear();
         maxFrequency = 1;
         state.events.emit("telemetry.gapDetected", { reason: "boot-changed", boot: snap.boot });
+        // A restart resets the upstream route ring: say so instead of showing
+        // counters that silently jump back. Recorded runs are unaffected.
+        const note = el("expert-boot-note");
+        note.hidden = false;
+        note.textContent =
+          `engine restarted: boot ${String(lastBoot)} → ${String(snap.boot)} · live counters reset (recorded runs are unaffected)`;
       }
       if (snap.boot !== undefined) lastBoot = snap.boot;
       let newRoutes = 0;
