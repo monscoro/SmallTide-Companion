@@ -46,6 +46,18 @@ describe("parseChatChunk", () => {
     ]);
   });
 
+  it("maps streamed tool_calls fragments", () => {
+    const ev = parseChatChunk(
+      '{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"web_search","arguments":"{\\"query\\":\\"x\\"}"}}]},"finish_reason":null}]}',
+    );
+    expect(ev).toEqual([
+      {
+        type: "tool-calls",
+        calls: [{ index: 0, id: "call_1", name: "web_search", arguments: '{"query":"x"}' }],
+      },
+    ]);
+  });
+
   it("maps [DONE] and reports malformed frames without guessing", () => {
     expect(parseChatChunk("[DONE]")).toEqual([{ type: "done", finishReason: null }]);
     const bad = parseChatChunk("{not json");

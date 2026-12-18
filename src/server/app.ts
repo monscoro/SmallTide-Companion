@@ -30,6 +30,7 @@ import { ExperimentController } from "../experiments/controller.js";
 import { RunRecorder } from "../experiments/recorder.js";
 import { JsonExperimentStore } from "../experiments/store.js";
 import { checkMutatingRequest, validateUpstreamUrl } from "./security.js";
+import { executeWebTool, WEB_TOOL_DEFINITIONS } from "./webtools.js";
 
 export interface CompanionConfig {
   upstreamUrl: string;
@@ -39,6 +40,8 @@ export interface CompanionConfig {
   pollIntervalMs?: number;
   apiKey?: string;
   allowNonLoopback?: boolean;
+  /** Opt-in web research tools (outbound fetches). Default off. */
+  webTools?: boolean;
 }
 
 export interface CompanionApp {
@@ -177,7 +180,14 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
       } else {
         const messages = Array.isArray(body.messages) ? body.messages : [];
         for await (const event of adapter.generate(
-          { messages: messages as never, settings },
+          {
+            messages: messages as never,
+            settings,
+            // Tools are only forwarded on the ephemeral chat path; recorded
+            // experiment runs stay tool-free (live external data cannot be
+            // frozen into a reproducible run record — see README).
+            tools: Array.isArray(body.tools) ? (body.tools as never) : undefined,
+          },
           abort.signal,
         )) {
           if (abort.signal.aborted) break;
@@ -308,6 +318,7 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
           status: "ok",
           version: "0.1.0",
           mock: config.mock,
+          webTools: config.webTools ?? false,
           upstreamUrl: config.mock ? "(mock adapter)" : config.upstreamUrl,
           identity,
         });
@@ -365,8 +376,84 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
         return;
       }
 
+      if (route === "tools") {
+        if (method === "GET" && parts.length === 2) {
+          sendJson(res, 200, {
+            enabled: Boolean(config.webTools),
+            tools: config.webTools ? WEB_TOOL_DEFINITIONS : [],
+          });
+          return;
+        }
+        if (method === "POST" && parts[2] === "execute") {
+          if (!config.webTools) {
+            sendError(
+              res,
+              403,
+              "Web research tools are disabled on this companion. Restart with --webtools (or STC_WEB_TOOLS=1) to enable outbound fetches.",
+            );
+            return;
+          }
+          const body = await readJsonBody(req);
+          const tool = typeof body.tool === "string" ? body.tool : "";
+          const args = (body.args ?? {}) as Record<string, unknown>;
+          sendJson(res, 200, await executeWebTool(tool, args));
+          return;
+        }
+        sendError(res, 404, "Unknown tools route");
+        return;
+      }
+
       if (route === "chat" && parts[2] === "stream" && method === "POST") {
         await handleChatStream(req, res);
+        return;
+      }
+
+      if (route === "presets") {
+        const presetErrorStatus = (err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          return msg.includes("Built-in") || msg.includes("already exists") ? 409 : 400;
+        };
+        if (method === "GET" && parts.length === 2) {
+          sendJson(res, 200, await store.listPresets());
+          return;
+        }
+        if (method === "POST" && parts.length === 2) {
+          const body = await readJsonBody(req);
+          try {
+            const preset = await store.createPreset(
+              typeof body.name === "string" ? body.name : "",
+              (body.settings ?? {}) as GenerationSettings,
+            );
+            sendJson(res, 201, preset);
+          } catch (err) {
+            sendError(res, presetErrorStatus(err), err instanceof Error ? err.message : String(err));
+          }
+          return;
+        }
+        if (method === "PUT" && parts[2]) {
+          const body = await readJsonBody(req);
+          try {
+            const updated = await store.updatePreset(
+              parts[2],
+              (body.settings ?? {}) as GenerationSettings,
+            );
+            if (!updated) return sendError(res, 404, "Unknown preset");
+            sendJson(res, 200, updated);
+          } catch (err) {
+            sendError(res, presetErrorStatus(err), err instanceof Error ? err.message : String(err));
+          }
+          return;
+        }
+        if (method === "DELETE" && parts[2]) {
+          try {
+            const ok = await store.deletePreset(parts[2]);
+            sendJson(res, ok ? 200 : 404, ok ? { deleted: parts[2] } : { error: "Unknown preset" });
+          } catch (err) {
+            sendError(res, presetErrorStatus(err), err instanceof Error ? err.message : String(err));
+          }
+          return;
+        }
+        sendError(res, 404, "Unknown presets route");
         return;
       }
 

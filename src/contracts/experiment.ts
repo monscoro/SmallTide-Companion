@@ -101,6 +101,16 @@ export interface Experiment {
   runIds: string[];
 }
 
+/** A named, reusable generation-settings preset (Experiments panel). */
+export interface SettingsPreset {
+  id: string;
+  name: string;
+  settings: GenerationSettings;
+  /** Built-in presets ship with the app and cannot be overwritten/deleted. */
+  builtin: boolean;
+  createdAt: string;
+}
+
 export interface ExperimentExport {
   schemaVersion: number;
   exportedAt: string;

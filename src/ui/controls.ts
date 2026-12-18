@@ -17,6 +17,7 @@ const FIELDS: ControlField[] = [
   { inputId: "set-seed", label: "Seed", capabilityId: "param.seed", step: "1", placeholder: "unsupported on some engines" },
   { inputId: "set-max-tokens", label: "Max tokens", capabilityId: "param.maxTokens", step: "1", placeholder: "engine default" },
   { inputId: "set-repetition-penalty", label: "Repetition pen.", capabilityId: "param.repetitionPenalty", step: "0.01", placeholder: "engine default" },
+  { inputId: "set-reasoning-budget", label: "Reasoning budget", capabilityId: "param.reasoningBudget", step: "1", placeholder: "Qwen4 only" },
 ];
 
 export function renderControls(): void {
@@ -39,11 +40,50 @@ export function renderControls(): void {
     label.append(caption, input, state);
     host.append(label);
   }
+
+  // cache_prompt (checkbox; upstream default is true on all flavours)
+  {
+    const label = document.createElement("label");
+    const caption = document.createElement("span");
+    caption.textContent = "Cache prompt";
+    const input = document.createElement("input");
+    input.id = "set-cache-prompt";
+    input.type = "checkbox";
+    input.checked = true;
+    const state = document.createElement("span");
+    state.id = "set-cache-prompt-state";
+    state.className = "hint";
+    state.textContent = "capability unknown…";
+    label.append(caption, input, state);
+    host.append(label);
+  }
+  // stop sequences (comma-separated, text)
+  {
+    const label = document.createElement("label");
+    const caption = document.createElement("span");
+    caption.textContent = "Stop sequences (comma-separated)";
+    const input = document.createElement("input");
+    input.id = "set-stop";
+    input.type = "text";
+    input.placeholder = "e.g. END, ###";
+    input.style.width = "180px";
+    const state = document.createElement("span");
+    state.id = "set-stop-state";
+    state.className = "hint";
+    state.textContent = "capability unknown…";
+    label.append(caption, input, state);
+    host.append(label);
+  }
 }
+
+const EXTRA_FIELDS: ControlField[] = [
+  { inputId: "set-cache-prompt", label: "Cache prompt", capabilityId: "param.cachePrompt", step: "", placeholder: "" },
+  { inputId: "set-stop", label: "Stop", capabilityId: "param.stop", step: "", placeholder: "" },
+];
 
 /** Disable controls the detected engine profile does not support. */
 export function applyCapabilities(capabilities: EngineCapabilities | undefined): void {
-  for (const field of FIELDS) {
+  for (const field of [...FIELDS, ...EXTRA_FIELDS]) {
     const input = el<HTMLInputElement>(field.inputId);
     const state = el(`${field.inputId}-state`);
     const cap = capabilities?.capabilities[field.capabilityId];

@@ -74,7 +74,16 @@ export function streamBytes(body: ReadableStream<Bytes>): AsyncIterable<Bytes> {
 
 interface ChatChunkShape {
   choices?: Array<{
-    delta?: { content?: unknown; reasoning_content?: unknown; text?: unknown };
+    delta?: {
+      content?: unknown;
+      reasoning_content?: unknown;
+      text?: unknown;
+      tool_calls?: Array<{
+        index?: unknown;
+        id?: unknown;
+        function?: { name?: unknown; arguments?: unknown };
+      }>;
+    };
     message?: { content?: unknown; reasoning_content?: unknown };
     text?: unknown;
     finish_reason?: unknown;
@@ -105,6 +114,20 @@ export function parseChatChunk(data: string): GenerationEvent[] {
   }
   if (typeof content === "string" && content !== "") {
     events.push({ type: "content", text: content });
+  }
+  const toolCalls = choice?.delta?.tool_calls;
+  if (Array.isArray(toolCalls) && toolCalls.length > 0) {
+    events.push({
+      type: "tool-calls",
+      calls: toolCalls.map((tc) => ({
+        ...(typeof tc.index === "number" ? { index: tc.index } : {}),
+        ...(typeof tc.id === "string" ? { id: tc.id } : {}),
+        ...(typeof tc.function?.name === "string" ? { name: tc.function.name } : {}),
+        ...(typeof tc.function?.arguments === "string"
+          ? { arguments: tc.function.arguments }
+          : {}),
+      })),
+    });
   }
   const finish = choice?.finish_reason;
   if (typeof finish === "string" && finish !== "") {

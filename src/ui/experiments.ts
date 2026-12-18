@@ -1,5 +1,12 @@
 import { api } from "./api.js";
-import { collectSettings, el, escapeHtml, type CompanionState } from "./state.js";
+import {
+  applyPresetSettings,
+  collectSettings,
+  el,
+  escapeHtml,
+  type CompanionState,
+} from "./state.js";
+import type { GenerationSettings } from "../contracts/engine.js";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -216,6 +223,104 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
   function startJob(job: AnyRecord): void {
     void pollJob(String(job.id));
   }
+
+  // ---- settings presets (left sidebar) ----
+  interface PresetShape {
+    id: string;
+    name: string;
+    settings: GenerationSettings;
+    builtin: boolean;
+  }
+  let presets: PresetShape[] = [];
+  let selectedPresetId: string | undefined;
+
+  function renderPresets(): void {
+    const list = el("preset-list");
+    list.replaceChildren();
+    for (const preset of presets) {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.presetId = preset.id;
+      if (preset.id === selectedPresetId) btn.className = "selected";
+      const name = document.createElement("span");
+      name.className = "preset-name";
+      name.textContent = preset.name + (preset.builtin ? " · built-in" : "");
+      const summary = document.createElement("span");
+      summary.className = "preset-summary";
+      summary.textContent = settingsSummary(preset.settings as AnyRecord);
+      btn.append(name, summary);
+      btn.addEventListener("click", () => {
+        selectedPresetId = preset.id;
+        renderPresets();
+      });
+      li.append(btn);
+      list.append(li);
+    }
+    const selected = presets.find((p) => p.id === selectedPresetId);
+    el<HTMLButtonElement>("preset-apply-btn").disabled = !selected;
+    el<HTMLButtonElement>("preset-update-btn").disabled = !selected || selected.builtin;
+    el<HTMLButtonElement>("preset-delete-btn").disabled = !selected || selected.builtin;
+  }
+
+  async function loadPresets(): Promise<void> {
+    try {
+      presets = (await api.listPresets()) as unknown as PresetShape[];
+      if (selectedPresetId && !presets.some((p) => p.id === selectedPresetId)) {
+        selectedPresetId = undefined;
+      }
+    } catch (err) {
+      el("preset-status").textContent = `could not load presets: ${(err as Error).message}`;
+      presets = [];
+    }
+    renderPresets();
+  }
+
+  el<HTMLButtonElement>("preset-apply-btn").addEventListener("click", () => {
+    const preset = presets.find((p) => p.id === selectedPresetId);
+    if (!preset) return;
+    applyPresetSettings(preset.settings);
+    el("preset-status").textContent = `Applied “${preset.name}” to the Generation controls above. Unsupported fields for the current engine stay disabled at send time.`;
+  });
+  el<HTMLButtonElement>("preset-save-btn").addEventListener("click", async () => {
+    const name = el<HTMLInputElement>("preset-name").value.trim();
+    if (!name) {
+      el("preset-status").textContent = "Enter a name for the new preset first.";
+      return;
+    }
+    try {
+      const created = (await api.createPreset(name, collectSettings() as AnyRecord)) as unknown as PresetShape;
+      selectedPresetId = created.id;
+      await loadPresets();
+      el("preset-status").textContent = `Saved preset “${created.name}”.`;
+    } catch (err) {
+      el("preset-status").textContent = `save failed: ${(err as Error).message}`;
+    }
+  });
+  el<HTMLButtonElement>("preset-update-btn").addEventListener("click", async () => {
+    const preset = presets.find((p) => p.id === selectedPresetId);
+    if (!preset || preset.builtin) return;
+    try {
+      await api.updatePreset(preset.id, collectSettings() as AnyRecord);
+      await loadPresets();
+      el("preset-status").textContent = `Updated “${preset.name}” from the current Generation controls.`;
+    } catch (err) {
+      el("preset-status").textContent = `update failed: ${(err as Error).message}`;
+    }
+  });
+  el<HTMLButtonElement>("preset-delete-btn").addEventListener("click", async () => {
+    const preset = presets.find((p) => p.id === selectedPresetId);
+    if (!preset || preset.builtin) return;
+    try {
+      await api.deletePreset(preset.id);
+      selectedPresetId = undefined;
+      await loadPresets();
+      el("preset-status").textContent = `Deleted “${preset.name}”.`;
+    } catch (err) {
+      el("preset-status").textContent = `delete failed: ${(err as Error).message}`;
+    }
+  });
+  void loadPresets();
 
   el<HTMLButtonElement>("exp-freeze-btn").addEventListener("click", async () => {
     const title = el<HTMLInputElement>("exp-title").value.trim() || "Untitled experiment";

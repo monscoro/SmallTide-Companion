@@ -147,6 +147,7 @@ export class SmallTideAdapter implements EngineAdapter {
     put("param.seed", "seed", settings.seed);
     put("param.maxTokens", "max_tokens", settings.maxTokens);
     put("param.repetitionPenalty", "repetition_penalty", settings.repetitionPenalty);
+    put("param.reasoningBudget", "reasoning_budget", settings.reasoningBudget);
     put("param.cachePrompt", "cache_prompt", settings.cachePrompt);
     put("param.stop", "stop", settings.stop);
     return wire;
@@ -164,8 +165,19 @@ export class SmallTideAdapter implements EngineAdapter {
         role: m.role,
         content: m.content,
         ...(m.reasoningContent ? { reasoning_content: m.reasoningContent } : {}),
+        ...(m.toolCalls && m.toolCalls.length > 0
+          ? {
+              tool_calls: m.toolCalls.map((tc) => ({
+                id: tc.id,
+                type: "function",
+                function: { name: tc.name, arguments: tc.arguments },
+              })),
+            }
+          : {}),
+        ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}),
       })),
       stream: true,
+      ...(request.tools && request.tools.length > 0 ? { tools: request.tools } : {}),
       ...this.buildWireSettings(request.settings),
     };
     const res = await this.#fetch(this.#url("/v1/chat/completions"), {

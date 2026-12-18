@@ -22,6 +22,8 @@ function argValue(name: string): string | undefined {
 const here = dirname(fileURLToPath(import.meta.url)); // dist-server/server
 const mock =
   process.argv.includes("--mock") || process.env.SMALLTIDE_COMPANION_MOCK === "1";
+const webTools =
+  process.argv.includes("--webtools") || process.env.STC_WEB_TOOLS === "1";
 const port = Number(argValue("--port") ?? process.env.STC_PORT ?? 8080);
 const host = argValue("--host") ?? process.env.STC_HOST ?? "127.0.0.1";
 const rawUpstream =
@@ -54,10 +56,14 @@ const app = createCompanionApp({
   pollIntervalMs: Number(process.env.STC_POLL_MS ?? 250),
   apiKey: process.env.STC_UPSTREAM_API_KEY || undefined,
   allowNonLoopback,
+  webTools,
 });
 
 app.server.listen(port, host, () => {
   console.log(`SmallTide Companion ${mock ? "(MOCK / SIMULATED data)" : ""} listening on http://${host}:${port}`);
   if (!mock) console.log(`Upstream SmallTide (unmodified): ${upstreamUrl}`);
+  if (webTools) {
+    console.log("Web research tools ENABLED (--webtools): the companion will fetch public web pages on tool calls from the chat UI. Results are live external data and are not recorded into experiments.");
+  }
   console.log(`Experiment data: ${dataDir}`);
 });

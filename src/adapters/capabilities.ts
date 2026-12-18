@@ -67,6 +67,8 @@ export function profileCapabilities(profile: EngineProfile): EngineCapabilities 
         "param.thinkingTemperature": cap("supported", "per-request", "Default is variant/env dependent (0.9 stock, 1.1 *-noloop*, SMALLTIDE_THINKING_TEMPERATURE override)."),
         "param.topK": cap("supported", "per-request", "Absent → 40; 0 → no limit."),
         "param.seed": cap("unsupported", "per-request", "ChatCompletionReq has no seed field; unknown fields are silently ignored and the sampler seed is derived per request (unix_secs ^ counter)."),
+        "param.reasoningBudget": cap("unsupported", "per-request", "No reasoning-budget knob in the Inkling-2 handler; thinking_temperature is the phase-temperature control."),
+        "tools": cap("supported", "per-request", "Tool calls supported upstream; companion sends tools only when web research tools are explicitly enabled."),
         "param.repetitionPenalty": cap("supported", "per-request", SRC),
         "param.cachePrompt": cap("supported", "per-request", SRC),
         "param.stop": cap("supported", "per-request", SRC),
@@ -91,6 +93,7 @@ export function profileCapabilities(profile: EngineProfile): EngineCapabilities 
         "param.cachePrompt": cap("supported", "per-request", SRC),
         "param.stop": cap("supported", "per-request", SRC),
         "param.reasoningBudget": cap("supported", "per-request", "reasoning_budget/thinking_budget, also via chat_template_kwargs."),
+        "tools": cap("supported", "per-request", "Tool calls supported and live-verified to stream delta.tool_calls; companion sends tools only when web research tools are explicitly enabled."),
         "request.cancellation": cap("unknown", "per-request", "Write-failure paths exist; not runtime-verified."),
       });
       defaults.temperature = 0.6;
@@ -108,6 +111,8 @@ export function profileCapabilities(profile: EngineProfile): EngineCapabilities 
         "param.thinkingTemperature": cap("unsupported", "per-request", "GLM handler reads temperature/top_p/max_tokens only."),
         "param.topK": cap("unsupported", "per-request", "Not read by the GLM-5 handler; would be silently ignored."),
         "param.seed": cap("unsupported", "per-request", "Sampler RNG seeded internally (created ^ req_id); no seed field read."),
+        "param.reasoningBudget": cap("unsupported", "per-request", "GLM handler uses reasoning_effort instead; the companion does not expose it."),
+        "tools": cap("supported", "per-request", "GLM handler accepts tools; companion sends tools only when web research tools are explicitly enabled."),
         "param.repetitionPenalty": cap("unsupported", "per-request", "Not read by the GLM-5 handler."),
         "param.cachePrompt": cap("supported", "per-request", SRC),
         "param.stop": cap("unknown", "per-request", "Handler does not obviously read `stop`; not verified."),
@@ -127,6 +132,8 @@ export function profileCapabilities(profile: EngineProfile): EngineCapabilities 
         "param.thinkingTemperature": cap("supported", "per-request", "Simulated (echoed)."),
         "param.topK": cap("supported", "per-request", "Simulated (echoed)."),
         "param.seed": cap("supported", "per-request", "Simulated: seed deterministically drives mock output variation."),
+        "param.reasoningBudget": cap("supported", "per-request", "Simulated (echoed)."),
+        "tools": cap("supported", "per-request", "Simulated: mock never emits tool calls; the loop completes in one round."),
         "param.repetitionPenalty": cap("supported", "per-request", "Simulated (echoed)."),
         "param.cachePrompt": cap("supported", "per-request", "Simulated (echoed)."),
         "param.stop": cap("supported", "per-request", "Simulated (echoed)."),
@@ -139,7 +146,7 @@ export function profileCapabilities(profile: EngineProfile): EngineCapabilities 
     }
     default: {
       for (const key of Object.keys(caps)) {
-        if (key.startsWith("param.") || key.startsWith("expertMap") || key.startsWith("runtime.") || key === "completions" || key === "request.cancellation") {
+        if (key.startsWith("param.") || key.startsWith("expertMap") || key.startsWith("runtime.") || key === "completions" || key === "tools" || key === "request.cancellation") {
           caps[key] = cap("unknown", caps[key].scope, "Engine profile not recognized; capability unknown until identified.");
         }
       }

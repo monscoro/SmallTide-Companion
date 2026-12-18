@@ -251,6 +251,52 @@ describe("companion API against mock SmallTide upstream", () => {
     expect(exported.runs).toHaveLength(3);
   });
 
+  it("presets: builtins seeded, own CRUD works, builtins immutable", async () => {
+    const list = (await (await fetch(`${base}/api/presets`)).json()) as Array<{ id: string; builtin: boolean }>;
+    expect(list.some((p) => p.id === "builtin-balanced" && p.builtin)).toBe(true);
+
+    const createRes = await fetch(`${base}/api/presets`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Integration preset", settings: { temperature: 0.3 } }),
+    });
+    expect(createRes.status).toBe(201);
+    const mine = (await createRes.json()) as { id: string; settings: { temperature: number } };
+    expect(mine.settings.temperature).toBe(0.3);
+
+    const updBuiltin = await fetch(`${base}/api/presets/builtin-balanced`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ settings: { temperature: 0.1 } }),
+    });
+    expect(updBuiltin.status).toBe(409);
+
+    const updMine = await fetch(`${base}/api/presets/${mine.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ settings: { temperature: 0.4 } }),
+    });
+    expect(updMine.status).toBe(200);
+
+    const delBuiltin = await fetch(`${base}/api/presets/builtin-balanced`, { method: "DELETE" });
+    expect(delBuiltin.status).toBe(409);
+
+    const delMine = await fetch(`${base}/api/presets/${mine.id}`, { method: "DELETE" });
+    expect(delMine.status).toBe(200);
+  });
+
+  it("web tools are disabled unless explicitly enabled (403)", async () => {
+    const tools = (await (await fetch(`${base}/api/tools`)).json()) as { enabled: boolean; tools: unknown[] };
+    expect(tools.enabled).toBe(false);
+    expect(tools.tools).toEqual([]);
+    const exec = await fetch(`${base}/api/tools/execute`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tool: "web_search", args: { query: "x" } }),
+    });
+    expect(exec.status).toBe(403);
+  });
+
   it("refuses cross-origin mutating API calls", async () => {
     const res = await fetch(`${base}/api/config`, {
       method: "POST",

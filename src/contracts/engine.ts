@@ -55,13 +55,42 @@ export interface EngineCapabilities {
 }
 
 export interface ChatMessage {
-  role: "system" | "user" | "assistant" | string;
+  role: "system" | "user" | "assistant" | "tool" | string;
   content: string;
   /**
    * Assistant reasoning carried over from a previous turn, if the client
    * chooses to send it back. Never treated as hidden-state evidence.
    */
   reasoningContent?: string;
+  /** Tool calls emitted by an assistant turn (for multi-round tool loops). */
+  toolCalls?: ToolCallRecord[];
+  /** For role "tool": the id of the call this result answers. */
+  toolCallId?: string;
+}
+
+export interface ToolCallRecord {
+  id: string;
+  name: string;
+  /** JSON-encoded arguments string, as emitted by the model. */
+  arguments: string;
+}
+
+/** OpenAI-style function tool definition forwarded upstream when tools are on. */
+export interface ToolDefinition {
+  type: "function";
+  function: {
+    name: string;
+    description?: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
+/** One streamed tool_calls fragment (fields may arrive incrementally). */
+export interface ToolCallFragment {
+  index?: number;
+  id?: string;
+  name?: string;
+  arguments?: string;
 }
 
 export interface GenerationSettings {
@@ -72,6 +101,8 @@ export interface GenerationSettings {
   seed?: number;
   maxTokens?: number;
   repetitionPenalty?: number;
+  /** Qwen4 only upstream (reasoning_budget); capability-gated elsewhere. */
+  reasoningBudget?: number;
   cachePrompt?: boolean;
   stop?: string[];
 }
@@ -80,6 +111,8 @@ export interface GenerationRequest {
   messages: ChatMessage[];
   settings: GenerationSettings;
   model?: string;
+  /** Function tools to offer the model (only sent when explicitly enabled). */
+  tools?: ToolDefinition[];
 }
 
 export interface GenerationUsage {
@@ -92,5 +125,6 @@ export interface GenerationUsage {
 export type GenerationEvent =
   | { type: "content"; text: string }
   | { type: "reasoning"; text: string }
+  | { type: "tool-calls"; calls: ToolCallFragment[] }
   | { type: "done"; finishReason?: string | null; usage?: GenerationUsage }
   | { type: "error"; message: string };

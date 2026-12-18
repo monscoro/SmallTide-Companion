@@ -17,6 +17,7 @@ import {
   type ExperimentExport,
   type ExperimentRun,
   type FrozenInput,
+  type SettingsPreset,
 } from "../contracts/experiment.js";
 import type { GenerationSettings } from "../contracts/engine.js";
 
@@ -24,7 +25,54 @@ interface StoreDocument {
   schemaVersion: number;
   experiments: Experiment[];
   runs: ExperimentRun[];
+  presets: SettingsPreset[];
 }
+
+/** Built-in presets (read-only; copy via "save as" under your own name). */
+export const BUILTIN_PRESETS: SettingsPreset[] = [
+  {
+    id: "builtin-balanced",
+    name: "Balanced (0.6)",
+    settings: { temperature: 0.6, topP: 0.95, maxTokens: 2048 },
+    builtin: true,
+    createdAt: "2026-12-18T00:00:00.000Z",
+  },
+  {
+    id: "builtin-greedy",
+    name: "Greedy (temperature 0)",
+    settings: { temperature: 0, maxTokens: 2048 },
+    builtin: true,
+    createdAt: "2026-12-18T00:00:00.000Z",
+  },
+  {
+    id: "builtin-precise",
+    name: "Precise (0.2)",
+    settings: { temperature: 0.2, topP: 0.9, maxTokens: 2048 },
+    builtin: true,
+    createdAt: "2026-12-18T00:00:00.000Z",
+  },
+  {
+    id: "builtin-creative",
+    name: "Creative (1.0)",
+    settings: { temperature: 1.0, topP: 0.95, maxTokens: 2048 },
+    builtin: true,
+    createdAt: "2026-12-18T00:00:00.000Z",
+  },
+  {
+    id: "builtin-long-reasoning",
+    name: "Long reasoning (budget 4096)",
+    settings: { temperature: 0.7, thinkingTemperature: 1.0, reasoningBudget: 4096, maxTokens: 8192 },
+    builtin: true,
+    createdAt: "2026-12-18T00:00:00.000Z",
+  },
+  {
+    id: "builtin-seeded",
+    name: "Seeded repeat (seed 42)*",
+    settings: { temperature: 0.6, seed: 42, maxTokens: 2048 },
+    builtin: true,
+    createdAt: "2026-12-18T00:00:00.000Z",
+  },
+];
 
 export class JsonExperimentStore {
   readonly #file: string;
@@ -45,10 +93,19 @@ export class JsonExperimentStore {
         if (!Array.isArray(parsed.experiments) || !Array.isArray(parsed.runs)) {
           throw new Error("store file has unexpected shape");
         }
+        // Migration: stores created before presets existed gain the built-ins.
+        if (!Array.isArray(parsed.presets)) {
+          parsed.presets = structuredClone(BUILTIN_PRESETS);
+        }
         this.#doc = parsed;
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-          this.#doc = { schemaVersion: EXPERIMENT_SCHEMA_VERSION, experiments: [], runs: [] };
+          this.#doc = {
+            schemaVersion: EXPERIMENT_SCHEMA_VERSION,
+            experiments: [],
+            runs: [],
+            presets: structuredClone(BUILTIN_PRESETS),
+          };
         } else {
           throw new Error(
             `Cannot load experiment store at ${this.#file}: ${(err as Error).message}. ` +
@@ -148,6 +205,54 @@ export class JsonExperimentStore {
     if (idx < 0) return false;
     doc.experiments.splice(idx, 1);
     doc.runs = doc.runs.filter((r) => r.experimentId !== id);
+    await this.#save();
+    return true;
+  }
+
+  async listPresets(): Promise<SettingsPreset[]> {
+    const presets = (await this.#load()).presets;
+    return presets.map((p) => structuredClone(p));
+  }
+
+  async createPreset(name: string, settings: GenerationSettings): Promise<SettingsPreset> {
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error("Preset name must not be empty");
+    const doc = await this.#load();
+    if (doc.presets.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) {
+      throw new Error(`Preset name "${trimmed}" already exists`);
+    }
+    const preset: SettingsPreset = {
+      id: randomUUID(),
+      name: trimmed,
+      settings: { ...settings },
+      builtin: false,
+      createdAt: new Date().toISOString(),
+    };
+    doc.presets.push(preset);
+    await this.#save();
+    return structuredClone(preset);
+  }
+
+  async updatePreset(id: string, settings: GenerationSettings): Promise<SettingsPreset | undefined> {
+    const doc = await this.#load();
+    const preset = doc.presets.find((p) => p.id === id);
+    if (!preset) return undefined;
+    if (preset.builtin) {
+      throw new Error("Built-in preset cannot be modified — save a copy under your own name instead");
+    }
+    preset.settings = { ...settings };
+    await this.#save();
+    return structuredClone(preset);
+  }
+
+  async deletePreset(id: string): Promise<boolean> {
+    const doc = await this.#load();
+    const idx = doc.presets.findIndex((p) => p.id === id);
+    if (idx < 0) return false;
+    if (doc.presets[idx].builtin) {
+      throw new Error("Built-in preset cannot be deleted");
+    }
+    doc.presets.splice(idx, 1);
     await this.#save();
     return true;
   }

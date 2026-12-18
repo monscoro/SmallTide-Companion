@@ -46,6 +46,17 @@ try {
   check("recorded-run timeline controls present (M4)", ui.includes("expert-timeline") && ui.includes("expert-run-select"));
   check("timeline compare controls present (M4-2)", ui.includes("expert-compare-select") && ui.includes("expert-compare-view") && ui.includes("Difference map"));
   check("output alignment controls present (M4-3)", ui.includes("expert-align-toggle"));
+  check("webtools toggle + presets sidebar present", ui.includes("webtools-toggle") && ui.includes("preset-list"));
+  const toolsInfo = await (await fetch(`${BASE}/api/tools`)).json();
+  check("web tools disabled by default (mock, no --webtools)", toolsInfo.enabled === false);
+  const toolsExec = await fetch(`${BASE}/api/tools/execute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tool: "web_search", args: { query: "x" } }),
+  });
+  check("web tool execution refused while disabled (403)", toolsExec.status === 403, `status=${toolsExec.status}`);
+  const presets = await (await fetch(`${BASE}/api/presets`)).json();
+  check("presets seeded (builtins present)", Array.isArray(presets) && presets.some((p) => p.builtin), `${presets.length} presets`);
 
   const caps = await (await fetch(`${BASE}/api/capabilities`)).json();
   check("capabilities simulated + seed supported", caps.capabilities?.simulated === true);

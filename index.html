@@ -35,6 +35,7 @@
           <button id="send-btn" type="button" class="primary">Send</button>
           <button id="stop-btn" type="button" disabled>Stop</button>
           <label class="checkbox"><input id="record-toggle" type="checkbox" /> record run in selected experiment</label>
+          <label class="checkbox" id="webtools-label" hidden title="Server-side web research tools (companion started with --webtools). Results are live external data and are not recorded into experiments."><input id="webtools-toggle" type="checkbox" /> web research tools</label>
           <span id="chat-status" class="status-text"></span>
         </div>
       </section>
@@ -137,6 +138,23 @@
 
       <section class="panel wide" id="experiments-panel">
         <h2>Experiments <span class="hint">operational core — recorded experiments are the primary data object</span></h2>
+        <div class="experiments-layout">
+        <aside id="presets-panel" class="presets-panel">
+          <h3>Settings presets</h3>
+          <ul id="preset-list" class="preset-list"></ul>
+          <input id="preset-name" type="text" size="24" placeholder="Name for a new preset" />
+          <div class="row">
+            <button id="preset-apply-btn" type="button" disabled>Apply</button>
+            <button id="preset-save-btn" type="button">Save current</button>
+          </div>
+          <div class="row">
+            <button id="preset-update-btn" type="button" disabled>Update selected</button>
+            <button id="preset-delete-btn" type="button" disabled>Delete</button>
+          </div>
+          <div id="preset-status" class="status-text"></div>
+          <p class="hint">Apply loads a preset into the Generation controls above (used by chat and newly frozen experiments). Built-ins are read-only — modify them via “Save current” under your own name. *Seed is honoured by Qwen4 only.</p>
+        </aside>
+        <div class="experiments-main">
         <div class="row">
           <input id="exp-title" type="text" placeholder="Experiment title" size="28" />
           <button id="exp-freeze-btn" type="button">Freeze current chat as experiment</button>
@@ -180,6 +198,8 @@
           <button id="compare-btn" type="button" disabled>Compare runs</button>
         </div>
         <div id="compare-result"></div>
+        </div>
+        </div>
       </section>
 
       <section class="panel wide" id="capabilities-panel">

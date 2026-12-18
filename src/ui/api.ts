@@ -49,6 +49,15 @@ export const api = {
     sendJson<Record<string, unknown>>(`/api/experiments/${expId}/sweep`, "POST", body),
   promptVariants: (expId: string, variants: unknown[]) =>
     sendJson<Record<string, unknown>>(`/api/experiments/${expId}/prompt-variants`, "POST", { variants }),
+  listPresets: () => getJson<Array<Record<string, unknown>>>("/api/presets"),
+  createPreset: (name: string, settings: Record<string, unknown>) =>
+    sendJson<Record<string, unknown>>("/api/presets", "POST", { name, settings }),
+  updatePreset: (id: string, settings: Record<string, unknown>) =>
+    sendJson<Record<string, unknown>>(`/api/presets/${id}`, "PUT", { settings }),
+  deletePreset: (id: string) => sendJson(`/api/presets/${id}`, "DELETE"),
+  getTools: () => getJson<Record<string, unknown>>("/api/tools"),
+  executeTool: (tool: string, args: Record<string, unknown>) =>
+    sendJson<{ ok: boolean; tool: string; output: string; error?: string }>("/api/tools/execute", "POST", { tool, args }),
 };
 
 /** POST a streaming chat request; each upstream event arrives as JSON. */
