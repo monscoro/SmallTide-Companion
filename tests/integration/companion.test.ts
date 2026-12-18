@@ -195,7 +195,13 @@ describe("companion API against mock SmallTide upstream", () => {
     const run = (await (await fetch(`${base}/api/runs/${runId}`)).json()) as {
       status: string;
       output: { content: string; reasoning: string };
-      telemetry: { correlation: string; routes: unknown[]; rawSnapshots: unknown[]; quality: string };
+      telemetry: {
+        correlation: string;
+        routes: unknown[];
+        rawSnapshots: unknown[];
+        quality: string;
+        latestSnapshot?: { expertsPerLayer?: number };
+      };
       requestedSettings: Record<string, unknown>;
     };
     expect(run.status).toBe("completed");
@@ -213,6 +219,30 @@ describe("companion API against mock SmallTide upstream", () => {
     };
     expect(replay.inferenceTriggered).toBe(false);
     expect(chatHits).toBe(hitsBeforeReplay);
+
+    // M5 slice 1: routing features are a pure read over the recording.
+    const featRes = await fetch(`${base}/api/runs/${runId}/routing-features?vector=1`);
+    expect(featRes.status).toBe(200);
+    const features = (await featRes.json()) as {
+      empty: boolean;
+      routeCount: number;
+      layerRows: number;
+      expertsPerLayer: number | null;
+      distinctCells: number;
+      windowComplete: boolean | null;
+      notes: string[];
+      vector: { values: number[] } | null;
+    };
+    expect(chatHits).toBe(hitsBeforeReplay); // no inference was triggered
+    expect(features.empty).toBe(false);
+    expect(features.routeCount).toBe(run.telemetry.routes.length);
+    expect(features.windowComplete).toBe(true);
+    expect(features.notes.join(" ")).toContain("not a semantic contribution");
+    // The grid is taken from the recorded snapshot — never assumed.
+    expect(features.expertsPerLayer).toBe(run.telemetry.latestSnapshot?.expertsPerLayer);
+    expect(features.vector?.values).toHaveLength(features.layerRows * (features.expertsPerLayer ?? 0));
+    expect(features.vector?.values.filter((v) => v !== 0)).toHaveLength(features.distinctCells);
+    expect((await fetch(`${base}/api/runs/not-a-run/routing-features`)).status).toBe(404);
 
     // Repeat ×2 via controller job, then compare + export.
     const jobRes = await fetch(`${base}/api/experiments/${exp.id}/repeat`, {
@@ -240,8 +270,20 @@ describe("companion API against mock SmallTide upstream", () => {
       body: JSON.stringify({ withRunId: runs[1].id }),
     });
     expect(compareRes.status).toBe(200);
-    const comparison = (await compareRes.json()) as { text: { editSimilarity: number } };
+    const comparison = (await compareRes.json()) as {
+      text: { editSimilarity: number };
+      routingSimilarity: {
+        cosine: number | null;
+        meanLayerTotalVariation: number | null;
+        note: string;
+      };
+    };
     expect(comparison.text.editSimilarity).toBeGreaterThan(0.5);
+    expect(comparison.routingSimilarity.cosine).toBeGreaterThan(0);
+    expect(comparison.routingSimilarity.cosine).toBeLessThanOrEqual(1);
+    expect(comparison.routingSimilarity.meanLayerTotalVariation).toBeGreaterThanOrEqual(0);
+    expect(comparison.routingSimilarity.meanLayerTotalVariation).toBeLessThanOrEqual(1);
+    expect(comparison.routingSimilarity.note).toContain("Association only");
 
     const exported = (await (await fetch(`${base}/api/experiments/${exp.id}/export`)).json()) as {
       experiment: { id: string };

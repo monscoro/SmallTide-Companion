@@ -24,7 +24,14 @@ import { streamBytes } from "../adapters/sse.js";
 import { SmallTideAdapter } from "../adapters/smalltide-adapter.js";
 import { UnsupportedCapabilityError, type EngineAdapter } from "../adapters/engine-adapter.js";
 import type { GenerationSettings } from "../contracts/engine.js";
+import type { TelemetryRecord } from "../contracts/telemetry.js";
 import { compareTexts } from "../analysis/variance.js";
+import {
+  extractRoutingFeatures,
+  routingSimilarity,
+  routingVector,
+  type RoutingFeatureInput,
+} from "../analysis/features.js";
 import { observedRoutingEntropy, routingOverlap } from "../analysis/routing.js";
 import { ExperimentController } from "../experiments/controller.js";
 import { RunRecorder } from "../experiments/recorder.js";
@@ -92,6 +99,16 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 
 function sseSend(res: ServerResponse, payload: unknown): void {
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+/** Recorded telemetry → feature-extraction input; grid from the latest snapshot when known. */
+function routingFeatureInput(telemetry: TelemetryRecord): RoutingFeatureInput {
+  return {
+    routes: telemetry.routes,
+    expertsPerLayer: telemetry.latestSnapshot?.expertsPerLayer,
+    quality: telemetry.quality,
+    gapsDetected: telemetry.gapsDetected,
+  };
 }
 
 function runSummary(run: Awaited<ReturnType<JsonExperimentStore["getRun"]>>) {
@@ -584,9 +601,39 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
             b: runSummary(b),
             text: compareTexts(a.output.content, b.output.content),
             routing: routingOverlap(a.telemetry.routes, b.telemetry.routes),
+            routingSimilarity: routingSimilarity(
+              extractRoutingFeatures(routingFeatureInput(a.telemetry)),
+              extractRoutingFeatures(routingFeatureInput(b.telemetry)),
+            ),
             entropyA: observedRoutingEntropy(a.telemetry.routes),
             entropyB: observedRoutingEntropy(b.telemetry.routes),
             note: "Comparison of recorded observations. Associations only — later routing differences may be consequences of earlier output divergence, not its cause.",
+          });
+          return;
+        }
+        if (runId && parts[3] === "routing-features" && method === "GET") {
+          const run = await store.getRun(runId);
+          if (!run) return sendError(res, 404, "Unknown run");
+          // Pure read over the recording (M5 slice 1) — never triggers inference.
+          const features = extractRoutingFeatures(routingFeatureInput(run.telemetry));
+          if (url.searchParams.get("vector") !== "1") {
+            sendJson(res, 200, features);
+            return;
+          }
+          const grid =
+            features.expertsPerLayer && !features.empty
+              ? { layerRows: features.layerRows, expertsPerLayer: features.expertsPerLayer }
+              : null;
+          sendJson(res, 200, {
+            ...features,
+            // Row-major shares over the run's own grid (slice 2 fits a shared grid).
+            vector: grid
+              ? {
+                  layerRows: grid.layerRows,
+                  expertsPerLayer: grid.expertsPerLayer,
+                  values: Array.from(routingVector(features, grid)),
+                }
+              : null,
           });
           return;
         }

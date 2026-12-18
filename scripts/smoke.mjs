@@ -102,6 +102,9 @@ try {
   check("run records ordered output segments (alignment)", Array.isArray(run.output?.segments) && run.output.segments.length > 0, JSON.stringify((run.output?.segments ?? []).map((s) => s.kind)));
   check("run marked simulated", run.engine?.simulated === true || run.telemetry?.simulated === true);
 
+  const features = await (await fetch(`${BASE}/api/runs/${done.runId}/routing-features`)).json();
+  check("routing features extracted from the recording (M5)", features.empty === false && features.routeCount === run.telemetry.routes.length && features.windowComplete === true && features.notes?.some((n) => n.includes("not a semantic contribution")));
+
   const job = await (await fetch(`${BASE}/api/experiments/${exp.id}/repeat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
