@@ -4,7 +4,7 @@
 > Chronologische Entscheidungs-/Meilenstein-Historie: `Implementations-Milestones.md`.
 > Aktueller Projektstatus (für neue Sessions): `docs/DEVELOPMENT_STATUS.md`, Regeln: `AGENTS.md`.
 
-Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
+Zuletzt aktualisiert: 2026-12-18 (M0–M4 abgeschlossen, M5 Slice 1 abgeschlossen)
 
 ## Startup-Datei
 
@@ -145,10 +145,18 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Compare: A links / B rechts, Sync-Scroll (proportional), Wort-Diff-Highlight (LCS, `analysis/diff.ts` + Tests, Größen-Fallback), Reasoning-Details je Seite
 - [x] Verifikation: 75/75 Tests, Smoke 24, Live :8080 (Cancel-404, Sweep-400s, Compare im Bundle)
 
+## M5 Slice 1 — Routing-Feature-Extraktion ✅ (2026-12-18)
+
+- [x] `src/analysis/features.ts` (pur): Shares je Zelle, Layer-Diversität, Co-Occurrence, Missed-Picks, `windowComplete`; `routingVector` (gemeinsames Grid), `routingSimilarity` (Cosine, Layer-TV, Jaccard)
+- [x] 20 Tests: Handfälle, Ehrlichkeitsregeln, Mock-Adapter, Live-Fixture (`tests/fixtures/live-qwen4-routes.json`, Token-Text entfernt, Python-Gegenrechnung)
+- [x] API `GET /api/runs/:id/routing-features` (+`?vector=1`), `routingSimilarity` im Compare; Smoke-Check
+- [x] Verifikation an 14 echten Qwen4-Läufen; Cosine dominiert (0,987–1,000) → als Trennmaß ungeeignet, TV/Jaccard trennen
+- [ ] Noch offen in M5: Slice 2 (PCA + Scatter-View, Fit-Kontext persistiert), Varianz-Visualisierung, routing-orientierte Prompt-Exploration; UI-Einordnung in Stepper/Inspect klären
+
 ## Nächste Schritte
 
-- [ ] **M5 Slice 1**: Routing-Feature-Extraktion (Layer×Expert-Frequenzen/Shares, Diversität, Co-Occurrence aus Recordings) als reines Analysis-Modul + Tests gegen Live-/Mock-Fixtures
-- [ ] **M5 Slice 2**: PCA *Routing Pattern Space* (gemeinsame gefittete Projektion, Fit-Kontext persistiert) + Scatter-View
+- [ ] **M5 Slice 2**: PCA *Routing Pattern Space* (gemeinsame gefittete Projektion, Fit-Kontext persistiert) + Scatter-View — vorher klären, wo es im Stepper/Inspect sitzt; wegen Cosine-Dominanz Zentrierung je Fit + Layer-Abstand neben der Projektion zeigen
+- [ ] **Store-Wachstum**: `data/store.json` 440 MB bei 14 Läufen (rohe Snapshots je Lauf), Lauf-Lesen ~0,3 s — Retention/Kompaktion vor größeren Serien entscheiden
 - [ ] Live-Backlog: Inkling-2/GLM-5-Pass, Ring-Overflow, Overhead-A/B
 
 ## Offene Fragen / Blocker

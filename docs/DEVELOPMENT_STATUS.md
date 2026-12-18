@@ -6,10 +6,10 @@ session start._
 
 ## Current milestone
 
-**M4 complete (slices 1–3); M5 next.** Repository is in a working,
-testable state: `npm run typecheck`, `npm test` (15 files, 75 tests),
-`npm run build`, and `npm run smoke` (27 checks) all pass (verified
-2026-12-18, incl. live against Qwen4 :7606).
+**M4 complete (slices 1–3); M5 slice 1 complete, slice 2 next.** Repository
+is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
+95 tests), `npm run build`, and `npm run smoke` (28 checks) all pass
+(verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
 
@@ -66,6 +66,25 @@ testable state: `npm run typecheck`, `npm test` (15 files, 75 tests),
   sets a persisted baseline override used for freezing and
   repeat/sweep/variant jobs (clearable in-panel), independent of later
   control tweaks. Capabilities panel is collapsible (persisted).
+- **M5 slice 1 — routing feature extraction (2026-12-18)**: pure module
+  `src/analysis/features.ts` — per-cell mean routing shares, per-layer
+  coverage/entropy, within-layer co-occurrence (Jaccard), missed picks,
+  dense share vector over a common grid, and run↔run similarity (cosine,
+  mean per-layer total-variation distance, layer/overall Jaccard).
+  `windowComplete` states whether unobserved experts may be read as
+  absent; an empty recording yields unknown (null), never zero.
+  API: `GET /api/runs/:id/routing-features` (pure read) and
+  `routingSimilarity` in the compare response. No UI yet (slice 2).
+  *Verification:* unit (hand-built exact cases; mock-engine routes;
+  committed live Qwen4 fixture `tests/fixtures/live-qwen4-routes.json`,
+  token text removed, cross-checked against an independent Python
+  computation), mock-integration, and real-upstream-data: run against the
+  14 recorded live Qwen4 runs on :8080. Observed there: baseline/repeat
+  runs vs. sweep runs separate clearly by per-layer distance (0.00–0.04 vs.
+  0.11–0.13) and layer Jaccard (0.985–1.000 vs. 0.785–0.799), while cosine
+  stays at 0.987–1.000 for every pair — dominated by experts routed in
+  nearly every pass (e.g. layer 35 / expert 247, share ≈ 0.33). Cosine must
+  therefore not be used as the separating measure.
 - **Guided workflow redesign (2026-12-18)**: Experiments panel restructured
   around a visible 4-step stepper (Compose → Freeze → Run → Inspect) with
   done/current/pending states, a contextual “Next:” hint and click-to-jump;
@@ -144,16 +163,19 @@ testable state: `npm run typecheck`, `npm test` (15 files, 75 tests),
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 15 files, **75 tests pass** (unit: SSE incl. tool_calls,
+- `npm test` — 16 files, **95 tests pass** (unit: SSE incl. tool_calls,
   normalization, collector, analysis, timeline/compare/alignment helpers,
+  routing features (hand-built, mock engine, live Qwen4 fixture),
+  sweep ranges, word diff,
   wire-settings gating per profile, webtools SSRF/parsing/execution with
   fake fetch, store, recorder terminal-merge + segments, presets;
   integration: companion ↔ mock upstream incl. recording,
-  replay-no-inference, repeat job, compare, export, preset CRUD,
-  tools-disabled 403, origin guard).
+  replay-no-inference, routing features, repeat job, compare, export,
+  preset CRUD, tools-disabled 403, origin guard).
 - `npm run build` — pass (tsc + Vite).
-- `npm run smoke` — 21/21 PASS against `--mock` (incl. timeline/compare/
-  alignment/webtools-toggle/presets presence, tools-off 403, presets seeded).
+- `npm run smoke` — 28/28 PASS against `--mock` (incl. timeline/compare/
+  alignment/webtools-toggle/presets presence, routing features, tools-off
+  403, presets seeded).
 - **Live webtools loop @ Qwen4 (:7606, --webtools)**: web_search and
   Wikipedia returned real results; private-target fetch refused; full loop
   search→fetch(releases.rs, 12k chars)→answer with citation completed.
@@ -166,10 +188,16 @@ testable state: `npm run typecheck`, `npm test` (15 files, 75 tests),
 
 ## Next recommended task
 
-1. **M5 slice 1:** routing feature extraction as a pure analysis module
-   (layer×expert frequencies/shares, diversity, co-occurrence from recorded
-   runs) with unit tests against live + mock fixtures — no UI yet.
-2. **M5 slice 2:** PCA *Routing Pattern Space* (common fitted projection,
-   persisted fit context) + scatter view over recorded experiments.
-3. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
+1. **M5 slice 2:** PCA *Routing Pattern Space* — a projection fitted once
+   over the runs of a selection (fit context persisted with the experiment
+   data: grid, run ids, explained variance), scatter view over recorded
+   runs, and comparative variance visualisation. Decide where it lives in
+   the guided workflow (stepper/Inspect) first. Because aggregate cosine is
+   dominated by near-always-routed experts, consider centring per fit and
+   showing per-layer distance alongside the projection.
+2. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
    ring-overflow rates, controlled polling-overhead A/B.
+3. **Store growth:** `data/store.json` reached 440 MB with 14 recorded runs
+   (raw snapshots retained per run); a single run read costs ~0.3 s. Not a
+   correctness problem, but retention/compaction should be decided before
+   larger experiment series.

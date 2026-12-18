@@ -100,6 +100,64 @@
 - **`research_request` separat schaltbar:** Einzeltoggles `web_search` ✓ / `web_fetch` ✓ / `research_request` ✗ (Defaults; Auswahl persistiert in localStorage, Zeile erscheint nur bei aktivem Master-Toggle). Der Chat-Loop filtert die Tool-Definitionen entsprechend; bei leerer Auswahl wird ohne Tools gesendet und das im Status vermerkt (statt still). Der Server-Flag `--webtools` bleibt das Master-Gate.
 - **Verifikation:** Typecheck grün, 65/65 Tests, Build grün, Smoke 23 Checks (inkl. „Controls jetzt in Experiments“ + neue Toggle/Info-IDs); Live-UI auf :8080 geprüft (Server liest dist/ pro Request, kein Neustart nötig).
 
+## 2026-12-18 — M5 Slice 1: Routing-Feature-Extraktion (pur) + API
+
+- **Umfang (Arbeitsplan):** reines Analyse-Modul + Tests gegen Live- und
+  Mock-Fixtures, bewusst **noch keine UI** (die kommt mit Slice 2). Der
+  Schritt wurde nach den UI-Überarbeitungen (Stepper/Karten/Tabs)
+  angegangen, damit Slice 2 dort direkt andocken kann.
+- **Modul `src/analysis/features.ts`:** `extractRoutingFeatures` liefert je
+  (Layer, Experte) die mittlere Routing-Masse pro Pass (`share`, bei
+  normalisiertem Top-k summiert sich ein Layer auf ≈ 1), je Layer
+  Abdeckung/Entropie, Co-Occurrence innerhalb eines Layers je Pass mit
+  Jaccard, Missed-Pick-Anteil sowie `windowComplete` (true = beobachtet und
+  lückenlos, false = Lücken/teilweise, null = nicht angegeben).
+  `routingVector` baut den dichten zeilenweisen Vektor über ein gemeinsames
+  Grid (wirft bei Grid-Mismatch, statt Zellen stillschweigend zu
+  verwerfen); `routingSimilarity` liefert Cosine, mittleren
+  Total-Variations-Abstand pro Layer sowie Layer-/Gesamt-Jaccard.
+- **Ehrlichkeitsregeln umgesetzt:** keine Aufzeichnung → `null`, nie 0;
+  ein nicht beobachteter Experte ist nur bei vollständigem Fenster als
+  „nicht gewählt“ lesbar; Missed Picks werden gezählt, nicht versteckt;
+  Notes nennen Top-k-Truncierung, window-only-Korrelation und „Share ≠
+  semantischer Beitrag“.
+- **Tests (20):** exakte Handfälle (Shares, Entropie, Coverage, Jaccard,
+  Missed, Reihenfolge-Invarianz), Ehrlichkeitsfälle, Vektor/Grid-Mismatch,
+  Similarity (identisch/disjunkt/leer), Mock-Adapter-Routen (erst nach
+  Generierung vorhanden; ~5 % Missed; nicht normalisiert) und ein
+  committedes **Live-Fixture** (`tests/fixtures/live-qwen4-routes.json`:
+  je 8 Routen aus zwei echten Qwen4-Aufnahmen, Token-Text entfernt, 62 KB),
+  dessen Erwartungswerte unabhängig in Python gerechnet wurden.
+  Während der Arbeit haben die Tests mehrfach fehlerhafte Annahmen von mir
+  aufgedeckt (Zellen zählen pro Layer, Mock hat vor Generierung keine
+  Routen, Fake-Upstream im Integrationstest meldet ein anderes Grid als der
+  Mock-Adapter) — die Erwartungen wurden am Verifikationsstand korrigiert,
+  nicht das Modul passend gebogen.
+- **API:** `GET /api/runs/:id/routing-features` (reiner Lesezugriff, nie
+  Inferenz; `?vector=1` liefert den dichten Vektor), `routingSimilarity`
+  zusätzlich in der Compare-Antwort. Smoke-Check ergänzt (28 Checks).
+- **Verifikation an echten Daten** (14 aufgezeichnete Qwen4-Läufe, :8080):
+  Baseline/Wiederholungen vs. Sweep-Läufe trennen klar nach Layer-Abstand
+  (0,00–0,04 vs. 0,11–0,13) und Layer-Jaccard (0,985–1,000 vs. 0,785–0,799),
+  **Cosine dagegen für alle Paare 0,987–1,000** — dominiert von fast immer
+  gerouteten Experten (z. B. Layer 35/Experte 247, Share ≈ 0,33; Paar
+  Layer 34 E21+E120 in jedem Pass). Cosine ist damit als Trennmaß
+  ungeeignet; als dokumentierte Eigenschaft + Test festgehalten. Das ist
+  eine Assoziation zwischen Laufgruppen — ob sie vom Parameter oder von den
+  unterschiedlichen erzeugten Texten herrührt, ist mit window-only-Korrelation
+  nicht entscheidbar.
+- **Nebenbefunde:** (1) `repeat-2` und `repeat-3` sind feature-identisch —
+  geprüft: unterschiedliche Routenfenster (Seq 2120–2575 vs. 2512–2967), aber
+  identischer Output-Text; gleiches Seed+Prompt ergab hier zweimal dieselbe
+  Antwort (keine Determinismus-Aussage, eine Beobachtung). (2) Nach
+  Umschreiben auf Integer-Schlüssel + Merge-Join identische Werte, Antwort
+  ~30 % schneller (~0,3–0,44 s). (3) `data/store.json` ist 440 MB groß
+  (14 Läufe, rohe Snapshots); ein einzelner Lauf-Lesevorgang kostet ~0,3 s —
+  Retention/Kompaktion vor größeren Serien klären (Backlog).
+- **Nächster Schritt:** M5 Slice 2 — PCA *Routing Pattern Space* (gemeinsam
+  gefittete Projektion, Fit-Kontext persistiert) + Scatter-View; zuerst
+  Einordnung in den geführten Workflow klären.
+
 ## 2026-12-18 — Guided Workflow: Stepper, Run-Karten, Inspect-Tabs
 
 - **Auslöser:** „Lasst uns den Ansatz mit den Schritten neu überdenken —
@@ -155,5 +213,5 @@
 | M2 | Recorded Experiments | ✅ 2026-12-18 |
 | M3 | Controlled Variance | ✅ 2026-12-18 (v0.1.0) |
 | M4 | Interactive Expert Map | ✅ Komplett 2026-12-18 (Slices 1–3: Timeline, Vergleich, Alignment) |
-| M5 | Routing-Pattern Analysis | ⏳ Nächster Schritt (Slice 1: Feature-Extraktion) |
+| M5 | Routing-Pattern Analysis | 🔄 Slice 1 ✅ (Feature-Extraktion pur + API, an Live-Daten verifiziert) · Slice 2 (PCA/Scatter) offen |
 | M6 | Documentation & Release Readiness | 🔄 v0.1.0-Doku fertig; Live-Verifikation + Beispiel-Experimente offen |

@@ -8,6 +8,16 @@ is the companion's own (independent of SmallTide's).
 
 ### Added
 
+- **M5 slice 1 — routing feature extraction** (`src/analysis/features.ts`,
+  pure): per-(layer, expert) mean routing share, per-layer diversity
+  (coverage, entropy), within-layer expert co-occurrence with Jaccard,
+  missed-pick accounting, a dense row-major share vector over a common grid
+  (input of the later PCA fit) and run↔run routing similarity (cosine, mean
+  per-layer total-variation distance, layer/overall Jaccard). Window
+  completeness is stated (`windowComplete`), nothing recorded yields
+  unknown (null) rather than zero. Exposed as a pure read via
+  `GET /api/runs/:id/routing-features` (`?vector=1` adds the dense vector);
+  the compare response gained `routingSimilarity`. No UI yet.
 - Guided workflow in the Experiments panel: a persistent
   **Compose → Freeze → Run → Inspect stepper** with done/current states,
   a contextual “Next: …” hint and click-to-jump; the four run modes
