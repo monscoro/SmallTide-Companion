@@ -77,6 +77,11 @@ textarea { width: 100%; resize: vertical; }
 .run-detail { border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin: 8px 0; background: var(--panel-2); min-height: 48px; }
 .run-detail pre { white-space: pre-wrap; word-break: break-word; }
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.compare-text { white-space: pre-wrap; word-break: break-word; max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 6px; margin-top: 6px; background: var(--panel); }
+.compare-reasoning { margin-top: 6px; }
+.compare-reasoning pre { white-space: pre-wrap; word-break: break-word; }
+.diff-del { background: rgba(224, 108, 92, 0.35); border-radius: 2px; }
+.diff-ins { background: rgba(123, 196, 127, 0.35); border-radius: 2px; }
 @media (max-width: 800px) { .compare-grid { grid-template-columns: 1fr; } }
 .compare-col { border: 1px solid var(--border); border-radius: 6px; padding: 8px; white-space: pre-wrap; word-break: break-word; background: var(--panel-2); }
 .footer { padding: 10px 16px; color: var(--muted); font-size: 12px; display: flex; gap: 18px; flex-wrap: wrap; border-top: 1px solid var(--border); }

@@ -8,6 +8,7 @@ import {
 } from "./state.js";
 import type { GenerationSettings } from "../contracts/engine.js";
 import { buildSweepValues, SWEEP_PARAM_DEFAULTS } from "../experiments/sweep.js";
+import { diffWords, type DiffToken } from "../analysis/diff.js";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -692,19 +693,116 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
         `(${fmt(text.lengthA)} vs ${fmt(text.lengthB)} chars) · routing overlap (observed): <strong>${fmt(routing.meanLayerJaccard)}</strong>` +
         `<br><span class="hint">${escapeHtml(String(routing.note ?? ""))}</span>`;
       out.append(metrics);
-      const grid = document.createElement("div");
-      grid.className = "compare-grid";
-      for (const [label, run] of [["A", runA], ["B", runB]] as const) {
+
+      // Direct left/right comparison: A left, B right, synchronized scroll,
+      // optional word-diff highlighting (words outside the common
+      // subsequence). Highlight = "not shared", NOT a quality judgment.
+      const aText = String((runA.output as AnyRecord)?.content ?? "");
+      const bText = String((runB.output as AnyRecord)?.content ?? "");
+      const aReasoning = String((runA.output as AnyRecord)?.reasoning ?? "");
+      const bReasoning = String((runB.output as AnyRecord)?.reasoning ?? "");
+      const controls = document.createElement("div");
+      controls.className = "row";
+      const syncCb = document.createElement("input");
+      syncCb.type = "checkbox";
+      syncCb.id = "compare-sync-scroll";
+      syncCb.checked = true;
+      const syncLbl = document.createElement("label");
+      syncLbl.className = "checkbox";
+      syncLbl.append(syncCb, document.createTextNode(" sync scroll (left/right)"));
+      const diffCb = document.createElement("input");
+      diffCb.type = "checkbox";
+      diffCb.id = "compare-diff-highlight";
+      diffCb.checked = true;
+      const diffLbl = document.createElement("label");
+      diffLbl.className = "checkbox";
+      diffLbl.title = "Highlights words that are not part of the common subsequence between A and B. Presentational only — not a semantic judgment.";
+      diffLbl.append(diffCb, document.createTextNode(" highlight word differences"));
+      controls.append(syncLbl, diffLbl);
+      out.append(controls);
+
+      const makeColumn = (
+        side: "A" | "B",
+        run: AnyRecord,
+        content: string,
+        reasoning: string,
+        tokens: DiffToken[] | null,
+      ): HTMLDivElement => {
         const col = document.createElement("div");
         col.className = "compare-col";
         const head = document.createElement("strong");
-        head.textContent = `Response ${label} — ${String(run.label ?? "")} (main text, escaped; no HTML execution)`;
-        const pre = document.createElement("pre");
-        pre.textContent = String((run.output as AnyRecord)?.content ?? "");
-        col.append(head, pre);
-        grid.append(col);
-      }
-      out.append(grid);
+        head.textContent = `${side} — ${String(run.label ?? "")} (text only, escaped)`;
+        col.append(head);
+        if (reasoning) {
+          const details = document.createElement("details");
+          details.className = "compare-reasoning";
+          const summary = document.createElement("summary");
+          summary.textContent = "emitted reasoning text (not hidden states)";
+          const pre = document.createElement("pre");
+          pre.textContent = reasoning;
+          details.append(summary, pre);
+          col.append(details);
+        }
+        const body = document.createElement("div");
+        body.className = "compare-text";
+        body.dataset.side = side;
+        if (tokens) {
+          for (const tok of tokens) {
+            if (tok.kind === "same" || tok.text.trim() === "") {
+              body.append(document.createTextNode(tok.text));
+            } else {
+              const span = document.createElement("span");
+              span.className = side === "A" ? "diff-del" : "diff-ins";
+              span.title = side === "A" ? "only in A" : "only in B";
+              span.textContent = tok.text;
+              body.append(span);
+            }
+          }
+        } else {
+          body.textContent = content;
+        }
+        col.append(body);
+        return col;
+      };
+
+      const renderSideBySide = () => {
+        const existing = out.querySelector(".compare-grid");
+        existing?.remove();
+        const existingNote = out.querySelector(".compare-diff-note");
+        existingNote?.remove();
+        const diff = diffCb.checked ? diffWords(aText, bText) : null;
+        if (diffCb.checked && !diff) {
+          const note = document.createElement("div");
+          note.className = "hint compare-diff-note";
+          note.textContent = "Word diff unavailable for texts this large — showing plain side-by-side text.";
+          out.append(note);
+        }
+        const grid = document.createElement("div");
+        grid.className = "compare-grid";
+        grid.append(
+          makeColumn("A", runA, aText, aReasoning, diff?.aTokens ?? null),
+          makeColumn("B", runB, bText, bReasoning, diff?.bTokens ?? null),
+        );
+        out.append(grid);
+        // Synchronized scrolling (proportional), guarded against loops.
+        const bodies = [...grid.querySelectorAll<HTMLDivElement>(".compare-text")];
+        let syncing = false;
+        bodies.forEach((src, idx) => {
+          src.addEventListener("scroll", () => {
+            if (!syncCb.checked || syncing) return;
+            const dst = bodies[1 - idx];
+            if (!dst) return;
+            syncing = true;
+            const srcMax = src.scrollHeight - src.clientHeight;
+            const dstMax = dst.scrollHeight - dst.clientHeight;
+            const frac = srcMax > 0 ? src.scrollTop / srcMax : 0;
+            dst.scrollTop = frac * Math.max(0, dstMax);
+            syncing = false;
+          });
+        });
+      };
+      diffCb.addEventListener("change", renderSideBySide);
+      renderSideBySide();
     } catch (err) {
       out.textContent = `comparison failed: ${(err as Error).message}`;
     }

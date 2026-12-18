@@ -50,6 +50,9 @@ try {
   check("preset scope tabs + generation preset bar + capabilities toggle present", ui.includes("preset-tab-generation") && ui.includes("preset-tab-experiment") && ui.includes("gen-preset-select") && ui.includes("capabilities-toggle"));
   check("controls inside experiments + webtools info/per-tool toggles present", ui.indexOf("controls-panel") > ui.indexOf("experiments-panel") && ui.includes("webtools-info") && ui.includes("tool-research_request"));
   check("job progress card + sweep range builder present", ui.includes("job-progress-bar") && ui.includes("sweep-min") && ui.includes("sweep-preview") && ui.includes("exp-feedback"));
+  const jsSrc = ui.match(/\/assets\/[^"]+\.js/)?.[0];
+  const js = jsSrc ? await (await fetch(`${BASE}${jsSrc}`)).text() : "";
+  check("compare side-by-side diff UI in bundle", js.includes("compare-sync-scroll") && js.includes("diff-del"));
   const toolsInfo = await (await fetch(`${BASE}/api/tools`)).json();
   check("web tools disabled by default (mock, no --webtools)", toolsInfo.enabled === false);
   const toolsExec = await fetch(`${BASE}/api/tools/execute`, {
