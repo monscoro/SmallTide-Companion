@@ -45,6 +45,11 @@ export interface InterventionRecord {
   detail?: unknown;
 }
 
+export interface OutputSegment {
+  kind: "content" | "reasoning";
+  text: string;
+}
+
 export interface ExperimentRun {
   schemaVersion: number;
   id: string;
@@ -62,6 +67,13 @@ export interface ExperimentRun {
   output: {
     content: string;
     reasoning: string;
+    /**
+     * Ordered emitted segments (consecutive same-kind chunks merged).
+     * Preserves reasoning/content interleaving for alignment views.
+     * Absent on runs recorded before this field existed — consumers must
+     * fall back to an explicitly-labelled assumed order.
+     */
+    segments?: OutputSegment[];
     finishReason?: string | null;
     usage?: GenerationUsage;
     /** Number of streamed chunks observed by the companion. */

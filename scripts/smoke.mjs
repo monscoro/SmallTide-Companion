@@ -45,6 +45,7 @@ try {
   check("UI served", ui.includes("SmallTide Companion") && ui.includes("Expert Map"));
   check("recorded-run timeline controls present (M4)", ui.includes("expert-timeline") && ui.includes("expert-run-select"));
   check("timeline compare controls present (M4-2)", ui.includes("expert-compare-select") && ui.includes("expert-compare-view") && ui.includes("Difference map"));
+  check("output alignment controls present (M4-3)", ui.includes("expert-align-toggle"));
 
   const caps = await (await fetch(`${BASE}/api/capabilities`)).json();
   check("capabilities simulated + seed supported", caps.capabilities?.simulated === true);
@@ -79,6 +80,7 @@ try {
   const run = await (await fetch(`${BASE}/api/runs/${done.runId}`)).json();
   check("run persisted with window-only correlation", run.telemetry?.correlation === "window-only");
   check("run carries recorded routes for the M4 timeline", (run.telemetry?.routes?.length ?? 0) > 0, `${run.telemetry?.routes?.length ?? 0} routes`);
+  check("run records ordered output segments (alignment)", Array.isArray(run.output?.segments) && run.output.segments.length > 0, JSON.stringify((run.output?.segments ?? []).map((s) => s.kind)));
   check("run marked simulated", run.engine?.simulated === true || run.telemetry?.simulated === true);
 
   const job = await (await fetch(`${BASE}/api/experiments/${exp.id}/repeat`, {

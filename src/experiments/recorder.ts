@@ -90,7 +90,7 @@ export class RunRecorder {
       effectiveSettings: capabilities
         ? buildEffectiveSettings(options.settings, capabilities)
         : undefined,
-      output: { content: "", reasoning: "", chunkCount: 0, generatedChars: 0 },
+      output: { content: "", reasoning: "", segments: [], chunkCount: 0, generatedChars: 0 },
       telemetry: emptyTelemetry("collection not started"),
       interventions: [],
       status: "running",
@@ -121,12 +121,16 @@ export class RunRecorder {
             firstChunkAt = new Date().toISOString();
           }
           options.onEvent?.(event);
-          if (event.type === "content") {
-            run.output.content += event.text;
+          if (event.type === "content" || event.type === "reasoning") {
+            if (event.type === "content") run.output.content += event.text;
+            else run.output.reasoning += event.text;
             run.output.chunkCount++;
-          } else if (event.type === "reasoning") {
-            run.output.reasoning += event.text;
-            run.output.chunkCount++;
+            // Preserve emission order (merged per consecutive kind) so later
+            // alignment views don't have to assume reasoning-vs-content order.
+            const segments = (run.output.segments ??= []);
+            const last = segments[segments.length - 1];
+            if (last && last.kind === event.type) last.text += event.text;
+            else segments.push({ kind: event.type, text: event.text });
           } else if (event.type === "done") {
             // Upstream sends finish and usage in *separate* terminal chunks
             // plus a final [DONE] marker (which parses to a bare done event).

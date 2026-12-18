@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import {
+  alignRouteToOutput,
   classifyCell,
   clampTimelineIndex,
   cumulativePickCounts,
@@ -8,6 +9,7 @@ import {
   jaccardSets,
   pickSetAt,
   recordedGridDims,
+  segmentsForOutput,
   summarizeRoute,
 } from "../analysis/timeline.js";
 import type { NormalizedRoute } from "../contracts/telemetry.js";
@@ -50,6 +52,11 @@ interface RunDetailShape {
   label?: string;
   status?: string;
   engine?: { simulated?: boolean };
+  output?: {
+    content?: string;
+    reasoning?: string;
+    segments?: Array<{ kind: string; text: string }>;
+  };
   telemetry?: RecordedTelemetryShape;
 }
 
@@ -100,6 +107,11 @@ export function initExpertMap(state: CompanionState): void {
   const tlBNext = el<HTMLButtonElement>("expert-tl-b-next");
   const compareLabel = el("expert-compare-label");
   const compareLegend = el("expert-compare-legend");
+  const alignDiv = el("expert-align");
+  const alignToggle = el<HTMLInputElement>("expert-align-toggle");
+  const alignBody = el("expert-align-body");
+  const alignLabel = el("expert-align-label");
+  const alignWindow = el("expert-align-window");
 
   // ---- live state ----
   let snapshot: SnapshotShape | undefined;
@@ -353,6 +365,46 @@ export function initExpertMap(state: CompanionState): void {
         : "");
   }
 
+  /**
+   * Approximate output alignment for run A at the current timeline position.
+   * Relative-progress estimate only — see alignRouteToOutput honesty notes.
+   * Text is always set via textContent (never rendered as HTML).
+   */
+  function updateAlignment(): void {
+    if (!recordedRun) {
+      alignLabel.textContent = "";
+      alignWindow.textContent = "";
+      return;
+    }
+    const routes = routesOf(recordedRun);
+    const { segments, assumedOrder } = segmentsForOutput(recordedRun.output ?? {
+      content: "",
+      reasoning: "",
+    });
+    const alignment = alignRouteToOutput(timelineIndex, routes.length, segments);
+    if (!alignment) {
+      alignLabel.textContent =
+        routes.length === 0
+          ? "No recorded routes to align."
+          : "No recorded output text to align.";
+      alignWindow.textContent = "";
+      return;
+    }
+    const joined = segments.map((s) => s.text).join("");
+    const start = Math.max(0, alignment.globalChar - 70);
+    const end = Math.min(joined.length, alignment.globalChar + 110);
+    alignWindow.textContent =
+      (start > 0 ? "… " : "") +
+      joined.slice(start, alignment.globalChar) +
+      "▸" +
+      joined.slice(alignment.globalChar, end) +
+      (end < joined.length ? " …" : "");
+    alignLabel.textContent =
+      `≈ output char ${alignment.globalChar} / ${alignment.totalChars} (±${alignment.uncertaintyChars}) · ` +
+      `segment ${alignment.segmentIndex + 1} (${alignment.kind}) char ${alignment.charInSegment} · ` +
+      `relative-progress estimate${assumedOrder ? " · segment order assumed (run predates segment recording)" : " · recorded emission order"} · run A`;
+  }
+
   /** Reflect run-A timeline position (label/controls), sync B, emit shared selection. */
   function applyTimelinePosition(emitSelection = true): void {
     const routes = routesOf(recordedRun);
@@ -365,11 +417,13 @@ export function initExpertMap(state: CompanionState): void {
     if (!recordedRun) {
       tlLabel.textContent = "No recorded run loaded.";
       updateCompareLabel();
+      updateAlignment();
       return;
     }
     if (!hasRoutes) {
       tlLabel.textContent = `Run has no recorded routes (telemetry quality: ${recordedRun.telemetry?.quality ?? "unknown"}).`;
       updateCompareLabel();
+      updateAlignment();
       return;
     }
     // Sync B by relative position (absolute indexes across different-length
@@ -391,6 +445,7 @@ export function initExpertMap(state: CompanionState): void {
       `token fed into pass: ${JSON.stringify(tokenText)} · picks ${summary.totalPicks} (missed ${summary.missedPicks})` +
       (tlCumulative.checked ? " · cumulative view" : " · single-pass view (blue = picked, red = missed/skipped)");
     updateCompareLabel();
+    updateAlignment();
     if (emitSelection && recordedRun) {
       const routesB = routesOf(compareRun);
       const idxB = clampTimelineIndex(compareIndex, routesB.length);
@@ -723,6 +778,7 @@ export function initExpertMap(state: CompanionState): void {
     const recorded = source === "recorded";
     runSelect.hidden = !recorded;
     timelineDiv.hidden = !recorded;
+    alignDiv.hidden = !recorded;
     pollingToggle.disabled = recorded;
     if (recorded) {
       void (async () => {
@@ -779,6 +835,11 @@ export function initExpertMap(state: CompanionState): void {
   tlCumulative.addEventListener("change", () => {
     drawRecorded();
     applyTimelinePosition(false);
+  });
+
+  alignToggle.addEventListener("change", () => {
+    alignBody.hidden = !alignToggle.checked;
+    if (alignToggle.checked) updateAlignment();
   });
 
   tlRangeB.addEventListener("input", () => {

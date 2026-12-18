@@ -161,6 +161,98 @@ export function indexFraction(index: number, routeCount: number): number {
   return Math.max(0, Math.min(1, index / (routeCount - 1)));
 }
 
+/**
+ * Output-alignment helpers (M4 slice 3).
+ *
+ * There is NO exact route↔output-token alignment upstream: routes are
+ * window-correlated decode passes, a route's token is the text fed INTO the
+ * pass (it predicts the following token), speculative rows are omitted,
+ * and emitted text arrives without token ids. The only honest mapping from
+ * a timeline position to output text is therefore *relative progress*:
+ * route index fraction → output character fraction, with an uncertainty
+ * band of roughly one route-step worth of characters. Anything sharper
+ * would be fabrication (see ST-GAP-001/002).
+ */
+
+export interface OutputSegmentLike {
+  kind: string;
+  text: string;
+}
+
+export interface AssumedSegments {
+  segments: OutputSegmentLike[];
+  /** True when order was assumed (reasoning before content), not recorded. */
+  assumedOrder: boolean;
+}
+
+/**
+ * Segments for a run's output. Runs recorded with segment tracking keep the
+ * true emission order; older runs fall back to reasoning-then-content,
+ * explicitly flagged as assumed.
+ */
+export function segmentsForOutput(output: {
+  content?: string;
+  reasoning?: string;
+  segments?: OutputSegmentLike[];
+}): AssumedSegments {
+  if (output.segments && output.segments.length > 0) {
+    return { segments: output.segments, assumedOrder: false };
+  }
+  const segments: OutputSegmentLike[] = [];
+  if (output.reasoning) segments.push({ kind: "reasoning", text: output.reasoning });
+  if (output.content) segments.push({ kind: "content", text: output.content });
+  return { segments, assumedOrder: true };
+}
+
+export interface OutputAlignment {
+  /** Relative progress 0..1 across routes and across output characters. */
+  fraction: number;
+  /** Estimated global character offset into the joined output text. */
+  globalChar: number;
+  /** Total output characters across all segments. */
+  totalChars: number;
+  /** ± characters: roughly one route-step of output (the resolution limit). */
+  uncertaintyChars: number;
+  segmentIndex: number;
+  kind: string;
+  charInSegment: number;
+}
+
+/**
+ * Map a timeline route index to an approximate output position.
+ * Returns null when there is no output text or no routes to align.
+ */
+export function alignRouteToOutput(
+  routeIndex: number,
+  routeCount: number,
+  segments: OutputSegmentLike[],
+): OutputAlignment | null {
+  const totalChars = segments.reduce((n, s) => n + s.text.length, 0);
+  if (totalChars === 0 || routeCount <= 0) return null;
+  const idx = clampTimelineIndex(routeIndex, routeCount);
+  const fraction = indexFraction(idx, routeCount);
+  const globalChar = Math.min(totalChars, Math.round(fraction * totalChars));
+  const uncertaintyChars =
+    routeCount > 1 ? Math.ceil(totalChars / (routeCount - 1)) : totalChars;
+  let acc = 0;
+  for (let i = 0; i < segments.length; i++) {
+    const segLen = segments[i].text.length;
+    if (globalChar < acc + segLen || i === segments.length - 1) {
+      return {
+        fraction,
+        globalChar,
+        totalChars,
+        uncertaintyChars,
+        segmentIndex: i,
+        kind: segments[i].kind,
+        charInSegment: Math.min(segLen, Math.max(0, globalChar - acc)),
+      };
+    }
+    acc += segLen;
+  }
+  return null; // unreachable given totalChars > 0
+}
+
 /** Map a relative position onto another run's index range (sync-by-fraction). */
 export function indexAtFraction(fraction: number, routeCount: number): number {
   if (routeCount <= 0) return -1;

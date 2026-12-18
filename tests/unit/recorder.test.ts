@@ -59,6 +59,10 @@ describe("RunRecorder terminal-event merging", () => {
     const run = await recorder.execute(exp, { settings: { maxTokens: 256 } });
     expect(run.status).toBe("completed");
     expect(run.output.content).toBe("answer");
+    expect(run.output.segments).toEqual([
+      { kind: "reasoning", text: "thinking " },
+      { kind: "content", text: "answer" },
+    ]);
     expect(run.output.finishReason).toBe("length");
     expect(run.output.usage).toMatchObject({ completionTokens: 256, totalTokens: 292 });
     expect(run.telemetry.quality).toBe("unsupported");
