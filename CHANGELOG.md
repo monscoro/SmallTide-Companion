@@ -8,6 +8,24 @@ is the companion's own (independent of SmallTide's).
 
 ### Added
 
+- **M5 slice 2 — Routing Pattern Space** (`src/analysis/pca.ts` +
+  `src/experiments/pattern-space.ts`): deterministic centered PCA over
+  dense layer×expert share vectors on one common grid (N×N Gram solve,
+  exact reconstruction with all components, bounded by d and n−1). A fit
+  is persisted per experiment (`patternSpaceFits` in the store, one space
+  per experiment: grid, fitted run ids, excluded runs with reasons,
+  eigenvalues, variance ratios, mean and axes) so later runs are projected
+  into the same space. API: `GET`/`POST /api/experiments/:id/pattern-space`
+  (pure reads; runs on other grids or without routing are excluded with a
+  stated reason, never silently compared). UI: new "Pattern space" tab under
+  Inspect with a PC1/PC2 scatter (filled = fitted, hollow = projected later,
+  red ring = non-completed), explained-variance bars, clickable point list
+  and a fit/refit button. Labelled as a projection of observed patterns,
+  not the model's latent space.
+- Startup reconciliation: runs left `running` by a previous companion
+  process are marked `failed` (`cancelledVia: "companion-restart"`) with an
+  explicit reason instead of staying "running" forever (a real stuck run
+  from the crash window was found in the live store this way).
 - **M5 slice 1 — routing feature extraction** (`src/analysis/features.ts`,
   pure): per-(layer, expert) mean routing share, per-layer diversity
   (coverage, entropy), within-layer expert co-occurrence with Jaccard,

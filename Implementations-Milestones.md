@@ -100,6 +100,53 @@
 - **`research_request` separat schaltbar:** Einzeltoggles `web_search` ✓ / `web_fetch` ✓ / `research_request` ✗ (Defaults; Auswahl persistiert in localStorage, Zeile erscheint nur bei aktivem Master-Toggle). Der Chat-Loop filtert die Tool-Definitionen entsprechend; bei leerer Auswahl wird ohne Tools gesendet und das im Status vermerkt (statt still). Der Server-Flag `--webtools` bleibt das Master-Gate.
 - **Verifikation:** Typecheck grün, 65/65 Tests, Build grün, Smoke 23 Checks (inkl. „Controls jetzt in Experiments“ + neue Toggle/Info-IDs); Live-UI auf :8080 geprüft (Server liest dist/ pro Request, kein Neustart nötig).
 
+## 2026-12-18 — M5 Slice 2: Routing Pattern Space (PCA) + Inspect-Tab
+
+- **Einordnung (Nutzer entschieden):** PCA kommt unter **Inspect** als
+  eigener Tab; ein fünfter „Analyze"-Schritt wird erst erwogen, falls sie
+  eigenständig mehr trägt.
+- **Reine Mathematik `src/analysis/pca.ts`:** zentrierte PCA über dichte
+  Layer×Experten-Share-Vektoren. Gelöst über die N×N-Gram-Matrix (Läufe ≪
+  Features): Eigenwerte/-vektoren per zyklischem Jacobi, Achsen in
+  Feature-Space als Σ qᵢ(xᵢ−mean)/√λ. Determinismus-Test: Vorzeichen
+  konventionsbasiert (größter Betrag positiv), wiederholtes Fitten
+  bit-identisch, umgekehrte Eingabereihenfolge bis auf 1 ulp gleich.
+  Zentrierung ist inhaltlich wichtig: unzentriert dominieren fast immer
+  geroutete Experten (Cosine ≈ 1 überall, siehe Slice 1).
+- **Fit-Baustein `src/experiments/pattern-space.ts`:** gemeinsames Grid
+  (Expertenzahl muss übereinstimmen, Zeilenzahl = Maximum), nur
+  abgeschlossene Läufe mit Routing; alles andere wird mit Grund
+  ausgeschlossen (Status, keine Routen, unbekanntes Grid, anderes Grid).
+  Ein Fit wird **je Experiment** persistiert (`patternSpaceFits` im Store:
+  Grid, gefittete Run-IDs, Ausschlüsse, Eigenwerte, Varianzanteile, Mittelwert
+  und Achsen auf 9 Nachkommastellen gerundet) → spätere Läufe werden in
+  denselben Raum projiziert, ein Refit ersetzt den alten (begrenztes
+  Wachstum). `deleteExperiment` entfernt den Fit mit.
+- **API:** `GET /api/experiments/:id/pattern-space` (gespeicherter Fit +
+  Projekte aller aktuellen Läufe, nicht projektierbare mit Grund) und
+  `POST …/pattern-space` (Fit über alle geeigneten Läufe, 201, 400 bei <2
+  Läufen). Reine Lesezugriffe auf Aufnahmen, keine Inferenz.
+- **UI (Inspect → Pattern space):** Scatter PC1/PC2 auf Canvas (gefüllt =
+  am Fit beteiligt, hohl = später projiziert, roter Ring = nicht
+  abgeschlossen), Achsen mit Varianzanteil, Ursprung = mittleres
+  Routing-Muster, Varianz-Balken je Komponente, klickbare Punktliste (Klick
+  → Replay), Fit/Refit-Button. Epistemic-Note im Panel.
+- **Live-Befund (nur lesend im Speicher gerechnet, nichts in den Store
+  geschrieben):** „Selbstaufkunft-Varianz" (9 Läufe, 40×256) → PC1 88,1 %,
+  PC2 10,9 %; PC1 trennt Baseline/Wiederholungen (negativ) von den
+  Temperatur-0,1-Sweep-Läufen (positiv) — dasselbe Muster wie aus Slice 1
+  (Abstand/Jaccard), jetzt 2D. Fit-Dauer ~1,5 s für 9 Läufe.
+- **Dabei gefunden:** ein Lauf aus dem Absturzfenster stand dauerhaft auf
+  `running` (0 Routen, nie finalisiert). Neu: Beim Start markiert der
+  Companion solche Überreste als `failed` (`cancelledVia:
+  "companion-restart"`, explizite Begründung) — Jobs leben nur im Speicher,
+  ein neu gestarteter Prozess kann keinen Lauf fortsetzen. Live verifiziert
+  (Startlog + Status danach).
+- **Verifikation:** 109/109 Tests (11 neue PCA-Tests, Store-Tests für
+  Reconciliation und Fit-Persistenz, Integration: Fit → Re-Read → später
+  Lauf projiziert → 400 ohne Läufe), Smoke 30 Checks, Typecheck/Build,
+  Live :8080 (Tab/Bundle vorhanden, GET ohne Fit schreibt nichts).
+
 ## 2026-12-18 — Upstream-Absturz (Issue #18): Prüfung + Job-/Verbindungs-Fix
 
 - **Auslöser:** SmallTide stürzte ab (HIP 719 / GPU-Kontextverlust, Issue
@@ -242,5 +289,5 @@
 | M2 | Recorded Experiments | ✅ 2026-12-18 |
 | M3 | Controlled Variance | ✅ 2026-12-18 (v0.1.0) |
 | M4 | Interactive Expert Map | ✅ Komplett 2026-12-18 (Slices 1–3: Timeline, Vergleich, Alignment) |
-| M5 | Routing-Pattern Analysis | 🔄 Slice 1 ✅ (Feature-Extraktion pur + API, an Live-Daten verifiziert) · Slice 2 (PCA/Scatter) offen |
+| M5 | Routing-Pattern Analysis | ✅ Slice 1 (Feature-Extraktion pur + API) · Slice 2 (PCA Pattern Space + Inspect-Tab, persistierter Fit) · Prompt-Exploration als Backlog |
 | M6 | Documentation & Release Readiness | 🔄 v0.1.0-Doku fertig; Live-Verifikation + Beispiel-Experimente offen |

@@ -6,9 +6,9 @@ session start._
 
 ## Current milestone
 
-**M4 complete (slices 1–3); M5 slice 1 complete, slice 2 next.** Repository
-is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
-96 tests), `npm run build`, and `npm run smoke` (28 checks) all pass
+**M5 complete (slices 1–2).** Repository is in a working,
+testable state: `npm run typecheck`, `npm test` (17 files,
+109 tests), `npm run build`, and `npm run smoke` (30 checks) all pass
 (verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
@@ -66,6 +66,17 @@ is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
   sets a persisted baseline override used for freezing and
   repeat/sweep/variant jobs (clearable in-panel), independent of later
   control tweaks. Capabilities panel is collapsible (persisted).
+- **M5 slice 2 — Routing Pattern Space (2026-12-18)**: centered PCA over
+  share vectors on a common grid; deterministic Jacobi eigen-solve via the
+  Gram matrix. One persisted fit per experiment; later runs project into it;
+  runs on other grids / without routing are excluded with a reason. Inspect
+  tab with scatter, variance bars and point list. *Verification:* 11 PCA
+  unit tests (known eigenpairs, orthonormal axes, exact reconstruction,
+  determinism/order invariance, no NaN for identical vectors), integration
+  (fit → persisted re-read → late run projected `inFit: false` → 400 without
+  runs), smoke. Real data (read-only, in memory): on "Selbstaufkunft-Varianz"
+  (9 runs, 40×256) PC1 explains 88.1% and separates repeat/baseline runs
+  from the temperature-0.1 sweep runs; fit takes ~1.5 s for 9 runs.
 - **Upstream crash resilience (2026-12-18, issue #18)**: after a SmallTide
   crash (HIP 719, GPU context lost) and restart, checked what it means for
   the companion. *Data:* all 14 recorded runs come from the pre-crash boot,
@@ -176,20 +187,20 @@ is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 16 files, **96 tests pass** (unit: SSE incl. tool_calls,
+- `npm test` — 17 files, **109 tests pass** (unit: SSE incl. tool_calls,
   normalization, collector, analysis, timeline/compare/alignment helpers,
   routing features (hand-built, mock engine, live Qwen4 fixture),
-  sweep ranges, word diff,
+  PCA (known eigenpairs, reconstruction, determinism), sweep ranges, word diff,
   wire-settings gating per profile, webtools SSRF/parsing/execution with
   fake fetch, store, recorder terminal-merge + segments, presets;
   integration: companion ↔ mock upstream incl. recording,
   replay-no-inference, routing features, repeat job, job failure stops
-  the job, compare, export,
+  the job, pattern space fit/persist/project, compare, export,
   preset CRUD, tools-disabled 403, origin guard).
 - `npm run build` — pass (tsc + Vite).
-- `npm run smoke` — 28/28 PASS against `--mock` (incl. timeline/compare/
-  alignment/webtools-toggle/presets presence, routing features, tools-off
-  403, presets seeded).
+- `npm run smoke` — 30/30 PASS against `--mock` (incl. timeline/compare/
+  alignment/webtools-toggle/presets presence, routing features, pattern-space
+  fit + persisted re-read, tools-off 403, presets seeded).
 - **Live webtools loop @ Qwen4 (:7606, --webtools)**: web_search and
   Wikipedia returned real results; private-target fetch refused; full loop
   search→fetch(releases.rs, 12k chars)→answer with citation completed.
@@ -202,16 +213,15 @@ is in a working, testable state: `npm run typecheck`, `npm test` (16 files,
 
 ## Next recommended task
 
-1. **M5 slice 2:** PCA *Routing Pattern Space* — a projection fitted once
-   over the runs of a selection (fit context persisted with the experiment
-   data: grid, run ids, explained variance), scatter view over recorded
-   runs, and comparative variance visualisation. Decide where it lives in
-   the guided workflow (stepper/Inspect) first. Because aggregate cosine is
-   dominated by near-always-routed experts, consider centring per fit and
-   showing per-layer distance alongside the projection.
-2. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
+1. **M5 idea left over:** routing-oriented prompt exploration (Startup §22 E)
+   — the pattern space is now in place to drive it. Also worth deciding:
+   whether Pattern space should stay under Inspect or be promoted to a
+   fifth "Analyze" stepper step once it is used more.
+2. **Fit performance:** a 9-run fit on 40×256 takes ~1.5 s (Gram O(n²d) plus
+   vector building); fine for now, optimise only if experiments grow.
+3. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
    ring-overflow rates, controlled polling-overhead A/B.
-3. **Store growth:** `data/store.json` reached 440 MB with 14 recorded runs
+4. **Store growth:** `data/store.json` is ~440 MB with 14 recorded runs
    (raw snapshots retained per run); a single run read costs ~0.3 s. Not a
    correctness problem, but retention/compaction should be decided before
    larger experiment series.

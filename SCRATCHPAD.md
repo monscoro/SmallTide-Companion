@@ -4,7 +4,7 @@
 > Chronologische Entscheidungs-/Meilenstein-Historie: `Implementations-Milestones.md`.
 > Aktueller Projektstatus (für neue Sessions): `docs/DEVELOPMENT_STATUS.md`, Regeln: `AGENTS.md`.
 
-Zuletzt aktualisiert: 2026-12-18 (M0–M4 abgeschlossen, M5 Slice 1 abgeschlossen)
+Zuletzt aktualisiert: 2026-12-18 (M0–M5 abgeschlossen)
 
 ## Startup-Datei
 
@@ -145,6 +145,15 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M4 abgeschlossen, M5 Slice 1 abgeschlosse
 - [x] Compare: A links / B rechts, Sync-Scroll (proportional), Wort-Diff-Highlight (LCS, `analysis/diff.ts` + Tests, Größen-Fallback), Reasoning-Details je Seite
 - [x] Verifikation: 75/75 Tests, Smoke 24, Live :8080 (Cancel-404, Sweep-400s, Compare im Bundle)
 
+## M5 Slice 2 — Pattern Space (PCA) ✅ (2026-12-18)
+
+- [x] `src/analysis/pca.ts` (zentriert, Gram-Solve, Jacobi, deterministische Vorzeichen) + 11 Tests
+- [x] `src/experiments/pattern-space.ts`: gemeinsames Grid, Ausschlüsse mit Grund, Fit → persistiert je Experiment, Projektion späterer Läufe
+- [x] Store: `patternSpaceFits` (Migration, ein Fit je Experiment, Löschung mit Experiment) + Reconciliation hängender `running`-Läufe beim Start
+- [x] API GET/POST `/api/experiments/:id/pattern-space`; UI-Tab Inspect → Pattern space (Scatter, Varianz-Balken, Punktliste, Fit-Button)
+- [x] Verifikation: 109/109 Tests, Smoke 30, Live :8080; echte Daten: PC1 88,1 % trennt Wiederholungen von Sweep-Läufen
+- [ ] Backlog: Prompt-Exploration entlang des Pattern Space; Fit-Performance (~1,5 s bei 9 Läufen) nur bei Bedarf optimieren
+
 ## Upstream-Absturz Issue #18 ✅ (2026-12-18)
 
 - [x] Daten geprüft: alle 14 Läufe vom alten Boot intakt (kein failed/restart-Flag) → nichts beschädigt
@@ -163,8 +172,8 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M4 abgeschlossen, M5 Slice 1 abgeschlosse
 
 ## Nächste Schritte
 
-- [ ] **M5 Slice 2**: PCA *Routing Pattern Space* (gemeinsame gefittete Projektion, Fit-Kontext persistiert) + Scatter-View — vorher klären, wo es im Stepper/Inspect sitzt; wegen Cosine-Dominanz Zentrierung je Fit + Layer-Abstand neben der Projektion zeigen
-- [ ] **Store-Wachstum**: `data/store.json` 440 MB bei 14 Läufen (rohe Snapshots je Lauf), Lauf-Lesen ~0,3 s — Retention/Kompaktion vor größeren Serien entscheiden
+- [ ] **M5-Rest**: routing-orientierte Prompt-Exploration (Startup §22 E) auf Basis des Pattern Space; danach entscheiden, ob Pattern space unter Inspect bleibt oder ein fünfter „Analyze"-Schritt wird
+- [ ] **Store-Wachstum**: `data/store.json` 440 MB bei 14 Läufen (rohe Snapshots je Lauf), Lauf-Lesen ~0,3 s, ein Fit je Experiment kommt hinzu — Retention/Kompaktion vor größeren Serien entscheiden
 - [ ] Live-Backlog: Inkling-2/GLM-5-Pass, Ring-Overflow, Overhead-A/B
 
 ## Offene Fragen / Blocker
