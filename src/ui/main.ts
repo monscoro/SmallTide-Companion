@@ -65,6 +65,7 @@ async function refreshConnection(): Promise<void> {
     appState.mock = Boolean(health.mock);
     appState.webToolsEnabled = Boolean(health.webTools);
     el("webtools-label").hidden = !appState.webToolsEnabled;
+    el("webtools-info").hidden = !appState.webToolsEnabled;
     el("mock-badge").hidden = !appState.mock;
     const upstreamInput = el<HTMLInputElement>("upstream-url");
     if (!upstreamInput.value && typeof health.upstreamUrl === "string" && !appState.mock) {

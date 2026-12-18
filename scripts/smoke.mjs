@@ -48,6 +48,7 @@ try {
   check("output alignment controls present (M4-3)", ui.includes("expert-align-toggle"));
   check("webtools toggle + presets sidebar present", ui.includes("webtools-toggle") && ui.includes("preset-list"));
   check("preset scope tabs + generation preset bar + capabilities toggle present", ui.includes("preset-tab-generation") && ui.includes("preset-tab-experiment") && ui.includes("gen-preset-select") && ui.includes("capabilities-toggle"));
+  check("controls inside experiments + webtools info/per-tool toggles present", ui.indexOf("controls-panel") > ui.indexOf("experiments-panel") && ui.includes("webtools-info") && ui.includes("tool-research_request"));
   const toolsInfo = await (await fetch(`${BASE}/api/tools`)).json();
   check("web tools disabled by default (mock, no --webtools)", toolsInfo.enabled === false);
   const toolsExec = await fetch(`${BASE}/api/tools/execute`, {

@@ -35,9 +35,21 @@
           <button id="send-btn" type="button" class="primary">Send</button>
           <button id="stop-btn" type="button" disabled>Stop</button>
           <label class="checkbox"><input id="record-toggle" type="checkbox" /> record run in selected experiment</label>
-          <label class="checkbox" id="webtools-label" hidden title="Server-side web research tools (companion started with --webtools). Results are live external data and are not recorded into experiments."><input id="webtools-toggle" type="checkbox" /> web research tools</label>
+          <label class="checkbox" id="webtools-label" hidden title="Server-side web research tools (companion started with --webtools). The model can call the enabled tools below; results are live external data and are not recorded into experiments."><input id="webtools-toggle" type="checkbox" /> web research tools</label>
+          <a href="#experiments-panel" class="hint" title="Generation settings live in the Experiments panel (they double as experiment baselines)">generation settings ↓</a>
           <span id="chat-status" class="status-text"></span>
         </div>
+        <div class="row" id="webtools-tools-row" hidden>
+          <span class="hint">Active tools:</span>
+          <label class="checkbox" title="web_search: search the public web (DuckDuckGo). Use first for current or external facts. Returns titles, URLs and snippets."><input type="checkbox" id="tool-web_search" checked /> web_search</label>
+          <label class="checkbox" title="web_fetch: fetch one public page and return its readable text (scripts/styles stripped, truncated). Best after web_search, to read a specific result."><input type="checkbox" id="tool-web_fetch" checked /> web_fetch</label>
+          <label class="checkbox" title="research_request: structured lookup — kind=wikipedia (encyclopedia), kind=arxiv (papers) or kind=hackernews (tech discussion). Separate because search+fetch usually suffice; off by default."><input type="checkbox" id="tool-research_request" /> research_request</label>
+        </div>
+        <p class="hint" id="webtools-info" hidden>
+          Web research runs on the companion server (started with <code>--webtools</code>): the model may call the active tools above and results flow back into this conversation.
+          Search-result parsing is best-effort against third-party markup. Results are live external data and are
+          <strong>not</strong> recorded into experiments. Hover a tool name for details.
+        </p>
       </section>
 
       <section class="panel" id="expert-panel">
@@ -129,24 +141,6 @@
         </div>
       </section>
 
-      <section class="panel" id="controls-panel">
-        <div class="panel-head">
-          <h2>Generation controls <span class="hint">per-request, capability-gated</span></h2>
-          <button id="gen-presets-toggle" type="button" title="Collapse presets bar" aria-expanded="true">▾ presets</button>
-        </div>
-        <div class="row" id="gen-presets-bar">
-          <span class="hint">Presets:</span>
-          <select id="gen-preset-select" aria-label="Generation preset"></select>
-          <button id="gen-preset-apply" type="button">Apply</button>
-          <input id="gen-preset-name" type="text" size="18" placeholder="Save current as…" />
-          <button id="gen-preset-save" type="button">Save</button>
-          <span id="gen-preset-status" class="status-text"></span>
-        </div>
-        <div id="generation-controls" class="controls-grid"></div>
-        <p class="hint" id="controls-note">Empty field = server default. Unsupported parameters are disabled per engine profile; they are never silently submitted.</p>
-        <div id="runtime-state" class="status-text"></div>
-      </section>
-
       <section class="panel wide" id="experiments-panel">
         <h2>Experiments <span class="hint">operational core — recorded experiments are the primary data object</span></h2>
         <div class="experiments-layout">
@@ -175,6 +169,23 @@
           </div>
         </aside>
         <div class="experiments-main">
+        <section class="inner-panel" id="controls-panel">
+          <div class="panel-head">
+            <h3>Generation controls <span class="hint">per-request, capability-gated — used by chat and experiments</span></h3>
+            <button id="gen-presets-toggle" type="button" title="Collapse presets bar" aria-expanded="true">▾ presets</button>
+          </div>
+          <div class="row" id="gen-presets-bar">
+            <span class="hint">Presets:</span>
+            <select id="gen-preset-select" aria-label="Generation preset"></select>
+            <button id="gen-preset-apply" type="button">Apply</button>
+            <input id="gen-preset-name" type="text" size="18" placeholder="Save current as…" />
+            <button id="gen-preset-save" type="button">Save</button>
+            <span id="gen-preset-status" class="status-text"></span>
+          </div>
+          <div id="generation-controls" class="controls-grid"></div>
+          <p class="hint" id="controls-note">Empty field = server default. Unsupported parameters are disabled per engine profile; they are never silently submitted.</p>
+          <div id="runtime-state" class="status-text"></div>
+        </section>
         <div class="row" id="exp-baseline-row" hidden>
           <span id="exp-baseline-info" class="status-text"></span>
           <button id="exp-baseline-clear" type="button">Clear experiment preset</button>

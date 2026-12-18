@@ -29,12 +29,13 @@ body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
 .workspace {
   display: grid; gap: 12px; padding: 12px;
   grid-template-columns: minmax(340px, 1fr) minmax(340px, 1.2fr);
-  grid-template-areas: "chat expert" "controls controls" "experiments experiments" "capabilities capabilities";
+  grid-template-areas: "chat expert" "experiments experiments" "capabilities capabilities";
 }
-@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; grid-template-areas: "chat" "expert" "controls" "experiments" "capabilities"; } }
+@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; grid-template-areas: "chat" "expert" "experiments" "capabilities"; } }
 #chat-panel { grid-area: chat; }
 #expert-panel { grid-area: expert; }
-#controls-panel { grid-area: controls; }
+.inner-panel { border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 10px; background: var(--panel); }
+.inner-panel h3 { font-size: 14px; margin: 0; }
 #experiments-panel { grid-area: experiments; }
 #capabilities-panel { grid-area: capabilities; }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; min-width: 0; }

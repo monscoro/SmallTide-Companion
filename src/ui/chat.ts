@@ -28,6 +28,26 @@ export function initChat(state: CompanionState, callbacks: ChatCallbacks): void 
   const stopBtn = el<HTMLButtonElement>("stop-btn");
   let abort: AbortController | undefined;
 
+  // Per-tool selection (web_search + web_fetch default on,
+  // research_request default off — usually search+fetch suffice).
+  const webToggleEl = el<HTMLInputElement>("webtools-toggle");
+  const toolsRow = el("webtools-tools-row");
+  const toolChecks: Record<string, HTMLInputElement> = {
+    web_search: el<HTMLInputElement>("tool-web_search"),
+    web_fetch: el<HTMLInputElement>("tool-web_fetch"),
+    research_request: el<HTMLInputElement>("tool-research_request"),
+  };
+  for (const [name, input] of Object.entries(toolChecks)) {
+    const stored = localStorage.getItem(`stc.tool.${name}`);
+    if (stored !== null) input.checked = stored === "true";
+    input.addEventListener("change", () => {
+      localStorage.setItem(`stc.tool.${name}`, String(input.checked));
+    });
+  }
+  webToggleEl.addEventListener("change", () => {
+    toolsRow.hidden = !webToggleEl.checked;
+  });
+
   function renderMessage(m: UiChatMessage): HTMLDivElement {
     const wrap = document.createElement("div");
     wrap.className = `msg ${m.role}`;
@@ -97,19 +117,24 @@ export function initChat(state: CompanionState, callbacks: ChatCallbacks): void 
       messagesEl.scrollTop = messagesEl.scrollHeight;
     };
 
-    const webToggle = el<HTMLInputElement>("webtools-toggle");
     const webLabel = el("webtools-label");
-    const toolsOn = state.webToolsEnabled && !webLabel.hidden && webToggle.checked;
+    let toolsOn = state.webToolsEnabled && !webLabel.hidden && webToggleEl.checked;
     let toolDefs: ToolDefinition[] = [];
+    let toolNote = "";
     if (toolsOn) {
       try {
         const info = await api.getTools();
-        toolDefs = (info.tools as ToolDefinition[] | undefined) ?? [];
+        const allDefs = (info.tools as ToolDefinition[] | undefined) ?? [];
+        const selected = Object.entries(toolChecks)
+          .filter(([, input]) => input.checked)
+          .map(([name]) => name);
+        toolDefs = allDefs.filter((d) => selected.includes(d.function.name));
       } catch {
         toolDefs = [];
       }
       if (toolDefs.length === 0) {
-        setStatus("Web tools toggled on, but the server reports them disabled (restart companion with --webtools).");
+        toolsOn = false;
+        toolNote = "no individual tools selected / server tools disabled — sending without tools";
       }
     }
 
@@ -132,7 +157,7 @@ export function initChat(state: CompanionState, callbacks: ChatCallbacks): void 
     const signal = abort.signal;
     sendBtn.disabled = true;
     stopBtn.disabled = false;
-    if (!toolsOn) setStatus(record ? "recording run…" : "generating…");
+    if (!toolsOn) setStatus((record ? "recording run…" : "generating…") + (toolNote ? ` (${toolNote})` : ""));
     promptEl.focus();
 
     let finalContent = "";
