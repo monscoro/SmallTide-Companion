@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmallTide Companion — experimentation &amp; observability workspace</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="title">
+        <h1>SmallTide Companion</h1>
+        <span class="subtitle">experiment &amp; observability workspace for an <em>unmodified</em> SmallTide server</span>
+        <span id="mock-badge" class="badge badge-mock" hidden>SIMULATED / MOCK DATA</span>
+      </div>
+      <div class="connection">
+        <span id="conn-dot" class="dot dot-unknown" title="connection status"></span>
+        <span id="conn-text">discovering…</span>
+        <label class="inline-label" for="upstream-url">SmallTide</label>
+        <input id="upstream-url" type="text" size="26" placeholder="http://127.0.0.1:8000" />
+        <button id="connect-btn" type="button">Connect</button>
+        <button id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel" id="chat-panel">
+        <h2>Chat <span class="hint">interaction surface</span></h2>
+        <label class="field-label" for="system-prompt">System prompt</label>
+        <textarea id="system-prompt" rows="2" placeholder="Optional system prompt (frozen into experiments)"></textarea>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div class="row">
+          <textarea id="prompt-input" rows="3" placeholder="Prompt… (Ctrl+Enter to send)"></textarea>
+        </div>
+        <div class="row controls-row">
+          <button id="send-btn" type="button" class="primary">Send</button>
+          <button id="stop-btn" type="button" disabled>Stop</button>
+          <label class="checkbox"><input id="record-toggle" type="checkbox" /> record run in selected experiment</label>
+          <span id="chat-status" class="status-text"></span>
+        </div>
+      </section>
+
+      <section class="panel" id="expert-panel">
+        <div class="panel-head">
+          <h2>Expert Map <span class="hint">observation surface</span></h2>
+          <div class="tabs" role="tablist">
+            <button id="tab-companion" type="button" class="tab active">Companion</button>
+            <button id="tab-stock" type="button" class="tab">Stock (upstream)</button>
+          </div>
+        </div>
+        <div id="expert-companion">
+          <div class="row">
+            <label>View
+              <select id="expert-mode">
+                <option value="residency">Residency</option>
+                <option value="frequency">Routing frequency (observed)</option>
+              </select>
+            </label>
+            <label>Layer row
+              <select id="expert-layer"><option value="">all</option></select>
+            </label>
+            <label class="checkbox"><input id="expert-polling" type="checkbox" checked /> live polling</label>
+          </div>
+          <canvas id="expert-canvas" width="900" height="360" tabindex="0"></canvas>
+          <div id="expert-meta" class="status-text">No telemetry snapshot yet.</div>
+          <div id="expert-selection" class="status-text"></div>
+          <p class="epistemic-note">
+            Observed routing only. A routing share is <strong>not</strong> a percentage contribution to meaning;
+            token alignment is approximate (see correlation note in recorded runs).
+          </p>
+        </div>
+        <div id="expert-stock" hidden>
+          <iframe id="stock-frame" title="Stock SmallTide expert map (proxied, unmodified)" loading="lazy"></iframe>
+          <p class="hint">The stock page is proxied unchanged from upstream <code>/expert-map</code>; it polls the companion-proxied <code>/v1/expert-map</code>.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="controls-panel">
+        <h2>Generation controls <span class="hint">per-request, capability-gated</span></h2>
+        <div id="generation-controls" class="controls-grid"></div>
+        <p class="hint" id="controls-note">Empty field = server default. Unsupported parameters are disabled per engine profile; they are never silently submitted.</p>
+        <div id="runtime-state" class="status-text"></div>
+      </section>
+
+      <section class="panel wide" id="experiments-panel">
+        <h2>Experiments <span class="hint">operational core — recorded experiments are the primary data object</span></h2>
+        <div class="row">
+          <input id="exp-title" type="text" placeholder="Experiment title" size="28" />
+          <button id="exp-freeze-btn" type="button">Freeze current chat as experiment</button>
+          <select id="exp-select"><option value="">— no experiment selected —</option></select>
+          <a id="exp-export-link" href="#" hidden>Export JSON</a>
+          <button id="exp-delete-btn" type="button" disabled>Delete experiment</button>
+        </div>
+        <div class="row">
+          <button id="run-baseline-btn" type="button" disabled>Run baseline</button>
+          <label>Repeat ×<input id="repeat-count" type="number" value="3" min="1" max="25" size="3" /></label>
+          <button id="run-repeat-btn" type="button" disabled>Repeat</button>
+          <label>Sweep
+            <select id="sweep-param">
+              <option value="temperature">temperature</option>
+              <option value="topP">top_p</option>
+              <option value="topK">top_k</option>
+              <option value="thinkingTemperature">thinking_temperature</option>
+            </select>
+          </label>
+          <input id="sweep-values" type="text" size="22" placeholder="0.1, 0.6, 0.9, 1.2" />
+          <label>trials <input id="sweep-trials" type="number" value="2" min="1" max="10" size="3" /></label>
+          <button id="run-sweep-btn" type="button" disabled>Sweep</button>
+        </div>
+        <div class="row">
+          <input id="variant-append" type="text" size="42" placeholder="Prompt variant: text appended to last user message" />
+          <input id="variant-label" type="text" size="16" placeholder="variant label" />
+          <button id="variant-add-btn" type="button" disabled>Add variant</button>
+          <button id="run-variants-btn" type="button" disabled>Run variants</button>
+          <span id="variant-list" class="status-text"></span>
+        </div>
+        <div id="job-status" class="status-text"></div>
+        <div id="runs-table-wrap"><table id="runs-table" class="runs-table"></table></div>
+        <div id="run-detail" class="run-detail"><p class="hint">Select a run to replay its recording. Replay never triggers inference.</p></div>
+        <div class="row">
+          <label>Compare
+            <select id="compare-a"></select>
+          </label>
+          <label>vs.
+            <select id="compare-b"></select>
+          </label>
+          <button id="compare-btn" type="button" disabled>Compare runs</button>
+        </div>
+        <div id="compare-result"></div>
+      </section>
+
+      <section class="panel wide" id="capabilities-panel">
+        <h2>Capabilities &amp; compatibility <span class="hint">verified facts, not assumptions</span></h2>
+        <div id="capabilities-summary" class="status-text"></div>
+        <table id="capabilities-table" class="runs-table"></table>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span><strong>Observed</strong> · derived from observations · hypothesized · not observable with the current backend</span>
+      <span class="hint">Routing patterns are associations, not causes. Temperature is a sampling parameter, not a “creativity state”.</span>
+    </footer>
+
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>

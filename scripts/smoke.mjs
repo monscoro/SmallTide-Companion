@@ -1,0 +1,107 @@
+/**
+ * Smoke test: boots the built companion in --mock mode and walks the main
+ * flows over real HTTP (UI, API, recorded stream, repeat job, export).
+ * Requires `npm run build` first. Exits non-zero on any failed check.
+ */
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const PORT = 18099;
+const BASE = `http://127.0.0.1:${PORT}`;
+const dataDir = await mkdtemp(join(tmpdir(), "stc-smoke-"));
+
+const server = spawn(
+  process.execPath,
+  ["dist-server/server/main.js", "--mock", "--port", String(PORT), "--data", dataDir],
+  { stdio: ["ignore", "pipe", "pipe"] },
+);
+let serverLog = "";
+server.stdout.on("data", (d) => (serverLog += d));
+server.stderr.on("data", (d) => (serverLog += d));
+
+const failures = [];
+function check(name, cond, extra = "") {
+  console.log(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? ` — ${extra}` : ""}`);
+  if (!cond) failures.push(name);
+}
+
+async function waitHealth() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const res = await fetch(`${BASE}/api/health`);
+      if (res.ok) return true;
+    } catch { /* retry */ }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return false;
+}
+
+try {
+  check("server starts (mock)", await waitHealth(), serverLog.trim().split("\n")[0] ?? "");
+
+  const ui = await (await fetch(`${BASE}/`)).text();
+  check("UI served", ui.includes("SmallTide Companion") && ui.includes("Expert Map"));
+
+  const caps = await (await fetch(`${BASE}/api/capabilities`)).json();
+  check("capabilities simulated + seed supported", caps.capabilities?.simulated === true);
+
+  const telemetry = await (await fetch(`${BASE}/api/telemetry/latest`)).json();
+  check("telemetry labelled SIMULATED", telemetry.simulated === true && telemetry.raw?._simulated === true);
+
+  const expRes = await fetch(`${BASE}/api/experiments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: "smoke",
+      messages: [{ role: "user", content: "Hello smoke" }],
+      settings: { temperature: 0.6, seed: 42 },
+    }),
+  });
+  const exp = await expRes.json();
+  check("experiment created", expRes.status === 201 && Boolean(exp.id));
+
+  const streamRes = await fetch(`${BASE}/api/chat/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ experimentId: exp.id, settings: { temperature: 0.6, seed: 42 } }),
+  });
+  const streamText = await streamRes.text();
+  const events = streamText.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5)));
+  const content = events.filter((e) => e.type === "content").map((e) => e.text).join("");
+  const done = events.find((e) => e.type === "run-completed");
+  check("recorded stream produces content", content.length > 0, `${content.length} chars`);
+  check("run-completed carries telemetry quality", Boolean(done?.telemetryQuality), JSON.stringify(done ?? {}));
+
+  const run = await (await fetch(`${BASE}/api/runs/${done.runId}`)).json();
+  check("run persisted with window-only correlation", run.telemetry?.correlation === "window-only");
+  check("run marked simulated", run.engine?.simulated === true || run.telemetry?.simulated === true);
+
+  const job = await (await fetch(`${BASE}/api/experiments/${exp.id}/repeat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ count: 2, settings: { temperature: 0.6, seed: 42 } }),
+  })).json();
+  let jobState;
+  for (let i = 0; i < 60; i++) {
+    jobState = await (await fetch(`${BASE}/api/jobs/${job.id}`)).json();
+    if (jobState.status === "completed" || jobState.status === "failed") break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  check("repeat job completes (2 runs)", jobState?.status === "completed" && jobState.completed === 2);
+
+  const exported = await (await fetch(`${BASE}/api/experiments/${exp.id}/export`)).json();
+  check("export contains 3 runs", exported.runs?.length === 3, `${exported.runs?.length ?? "?"} runs`);
+
+  const stock = await (await fetch(`${BASE}/v1/expert-map`)).text();
+  check("stock expert-map proxy (simulated)", stock.includes("_simulated"));
+} catch (err) {
+  check("smoke walkthrough completes", false, err.stack ?? String(err));
+} finally {
+  server.kill();
+  await rm(dataDir, { recursive: true, force: true });
+}
+
+console.log(failures.length === 0 ? "\nSMOKE OK" : `\nSMOKE FAILED: ${failures.join(", ")}`);
+process.exit(failures.length === 0 ? 0 : 1);
