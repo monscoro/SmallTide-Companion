@@ -1,7 +1,12 @@
 import { api } from "./api.js";
 import {
+  classifyCell,
   clampTimelineIndex,
   cumulativePickCounts,
+  indexAtFraction,
+  indexFraction,
+  jaccardSets,
+  pickSetAt,
   recordedGridDims,
   summarizeRoute,
 } from "../analysis/timeline.js";
@@ -48,10 +53,21 @@ interface RunDetailShape {
   telemetry?: RecordedTelemetryShape;
 }
 
+type CompareView = "difference" | "side-by-side" | "a" | "b";
+
 const STATE_COLORS = ["#39424a", "#3f7d4e", "#c98a2d", "#4f9dde"];
 const PICK_COLOR = "#4f9dde";
 const MISSED_COLOR = "#e06c5c";
+const ONLY_A_COLOR = "#e0a63c";
+const ONLY_B_COLOR = "#b48ce0";
 const EMPTY_CELL = "#232a30";
+const CLASS_COLORS: Record<string, string> = {
+  both: PICK_COLOR,
+  onlyA: ONLY_A_COLOR,
+  onlyB: ONLY_B_COLOR,
+  missed: MISSED_COLOR,
+  none: EMPTY_CELL,
+};
 
 export function initExpertMap(state: CompanionState): void {
   const canvas = el<HTMLCanvasElement>("expert-canvas");
@@ -75,6 +91,15 @@ export function initExpertMap(state: CompanionState): void {
   const tlCumulative = el<HTMLInputElement>("expert-tl-cumulative");
   const tlLabel = el("expert-timeline-label");
   const correlationNote = el("expert-correlation-note");
+  const compareSelect = el<HTMLSelectElement>("expert-compare-select");
+  const compareViewSelect = el<HTMLSelectElement>("expert-compare-view");
+  const tlSync = el<HTMLInputElement>("expert-tl-sync");
+  const compareBRow = el("expert-compare-b-row");
+  const tlRangeB = el<HTMLInputElement>("expert-tl-range-b");
+  const tlBPrev = el<HTMLButtonElement>("expert-tl-b-prev");
+  const tlBNext = el<HTMLButtonElement>("expert-tl-b-next");
+  const compareLabel = el("expert-compare-label");
+  const compareLegend = el("expert-compare-legend");
 
   // ---- live state ----
   let snapshot: SnapshotShape | undefined;
@@ -83,10 +108,19 @@ export function initExpertMap(state: CompanionState): void {
   const frequency = new Map<string, number>();
   let maxFrequency = 1;
 
-  // ---- recorded-run timeline state (M4 slice 1) ----
+  // ---- recorded-run timeline state (M4 slices 1–2) ----
   let source: "live" | "recorded" = "live";
-  let recordedRun: RunDetailShape | undefined;
-  let timelineIndex = 0;
+  let recordedRun: RunDetailShape | undefined; // run A (primary)
+  let compareRun: RunDetailShape | undefined; // run B (comparison)
+  let timelineIndex = 0; // A position
+  let compareIndex = 0; // B position
+
+  const compareView = (): CompareView =>
+    (compareViewSelect.value as CompareView) || "difference";
+  const useCompare = () => Boolean(compareRun) && recordedRun !== undefined;
+  const routesOf = (run?: RunDetailShape): NormalizedRoute[] => run?.telemetry?.routes ?? [];
+  const dimsOf = (run?: RunDetailShape) =>
+    recordedGridDims(routesOf(run), run?.telemetry?.latestSnapshot);
 
   function refreshLayerOptionsFor(layers: number[]): void {
     const current = layerSelect.value;
@@ -145,37 +179,22 @@ export function initExpertMap(state: CompanionState): void {
     drawing.globalAlpha = 1;
   }
 
-  function recordedRoutes(): NormalizedRoute[] {
-    return recordedRun?.telemetry?.routes ?? [];
-  }
-
-  function drawRecorded(): void {
-    const w = canvas.width;
+  /** Draw one run's frame (single-pass or cumulative) into a horizontal region. */
+  function drawFrameRegion(
+    x0: number,
+    widthPx: number,
+    routes: NormalizedRoute[],
+    index: number,
+    dims: ReturnType<typeof recordedGridDims>,
+  ): void {
     const h = canvas.height;
-    drawing.clearRect(0, 0, w, h);
-    const routes = recordedRoutes();
-    if (!recordedRun) {
-      drawing.fillStyle = "#8fa1ad";
-      drawing.font = "14px system-ui";
-      drawing.fillText("Select a recorded run to scrub its timeline.", 12, 24);
-      return;
-    }
-    if (routes.length === 0) {
-      drawing.fillStyle = "#8fa1ad";
-      drawing.font = "14px system-ui";
-      drawing.fillText(
-        `This run recorded no routes (telemetry quality: ${recordedRun.telemetry?.quality ?? "unknown"}).`,
-        12, 24,
-      );
-      return;
-    }
-    const dims = recordedGridDims(routes, recordedRun.telemetry?.latestSnapshot);
-    const idx = clampTimelineIndex(timelineIndex, routes.length);
+    const idx = clampTimelineIndex(index, routes.length);
+    if (idx < 0 || dims.rows === 0 || dims.experts === 0) return;
     const summary = summarizeRoute(routes[idx], idx);
     const cumulative = tlCumulative.checked
       ? cumulativePickCounts(routes, idx + 1)
       : undefined;
-    const cellW = w / dims.experts;
+    const cellW = widthPx / dims.experts;
     const cellH = h / dims.rows;
     const selectedRow = layerSelect.value === "" ? undefined : Number(layerSelect.value);
     for (let row = 0; row < dims.rows; row++) {
@@ -193,10 +212,102 @@ export function initExpertMap(state: CompanionState): void {
         }
         drawing.fillStyle = color;
         drawing.globalAlpha = selectedRow !== undefined && selectedRow !== row ? 0.25 : 1;
+        drawing.fillRect(x0 + expert * cellW + 0.5, row * cellH + 0.5, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
+      }
+    }
+    drawing.globalAlpha = 1;
+  }
+
+  function drawDifferenceRegion(routesA: NormalizedRoute[], routesB: NormalizedRoute[]): void {
+    const w = canvas.width;
+    const h = canvas.height;
+    const dims = dimsOf(recordedRun);
+    const idxA = clampTimelineIndex(timelineIndex, routesA.length);
+    const idxB = clampTimelineIndex(compareIndex, routesB.length);
+    if (idxA < 0 || idxB < 0) return;
+    const cumulative = tlCumulative.checked;
+    const sumA = summarizeRoute(routesA[idxA], idxA);
+    const sumB = summarizeRoute(routesB[idxB], idxB);
+    const cumA = cumulative ? cumulativePickCounts(routesA, idxA + 1).counts : undefined;
+    const cumB = cumulative ? cumulativePickCounts(routesB, idxB + 1).counts : undefined;
+    const cellW = w / dims.experts;
+    const cellH = h / dims.rows;
+    const selectedRow = layerSelect.value === "" ? undefined : Number(layerSelect.value);
+    for (let row = 0; row < dims.rows; row++) {
+      for (let expert = 0; expert < dims.experts; expert++) {
+        const key = `${row}:${expert}`;
+        const inA = cumulative ? (cumA?.has(key) ?? false) : sumA.pickedShares.has(key);
+        const inB = cumulative ? (cumB?.has(key) ?? false) : sumB.pickedShares.has(key);
+        const cls = cumulative
+          ? classifyCell(inA, inB, false, false)
+          : classifyCell(inA, inB, sumA.missedCells.has(key), sumB.missedCells.has(key));
+        drawing.fillStyle = CLASS_COLORS[cls];
+        drawing.globalAlpha = selectedRow !== undefined && selectedRow !== row ? 0.25 : 1;
         drawing.fillRect(expert * cellW + 0.5, row * cellH + 0.5, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
       }
     }
     drawing.globalAlpha = 1;
+  }
+
+  function drawSideBySide(): void {
+    const w = canvas.width;
+    const routesA = routesOf(recordedRun);
+    const routesB = routesOf(compareRun);
+    drawFrameRegion(0, w / 2, routesA, timelineIndex, dimsOf(recordedRun));
+    drawFrameRegion(w / 2, w / 2, routesB, compareIndex, dimsOf(compareRun));
+    drawing.fillStyle = "#d7e0e6";
+    drawing.fillRect(w / 2 - 1, 0, 2, canvas.height);
+    drawing.font = "bold 13px system-ui";
+    drawing.fillText("A", 6, 16);
+    drawing.fillText("B", w / 2 + 6, 16);
+  }
+
+  function drawRecorded(): void {
+    const w = canvas.width;
+    const h = canvas.height;
+    drawing.clearRect(0, 0, w, h);
+    if (!recordedRun) {
+      drawing.fillStyle = "#8fa1ad";
+      drawing.font = "14px system-ui";
+      drawing.fillText("Select a recorded run to scrub its timeline.", 12, 24);
+      return;
+    }
+    const routesA = routesOf(recordedRun);
+    const routesB = routesOf(compareRun);
+    const view = compareViewSelect.value as CompareView;
+    if (useCompare() && view === "b") {
+      if (routesB.length === 0) {
+        drawing.fillStyle = "#8fa1ad";
+        drawing.font = "14px system-ui";
+        drawing.fillText(`Run B recorded no routes (quality: ${compareRun?.telemetry?.quality ?? "?"}).`, 12, 24);
+        return;
+      }
+      drawFrameRegion(0, w, routesB, compareIndex, dimsOf(compareRun));
+      return;
+    }
+    if (routesA.length === 0 && !(useCompare() && view === "side-by-side")) {
+      drawing.fillStyle = "#8fa1ad";
+      drawing.font = "14px system-ui";
+      drawing.fillText(`This run recorded no routes (telemetry quality: ${recordedRun.telemetry?.quality ?? "unknown"}).`, 12, 24);
+      return;
+    }
+    if (useCompare() && view === "side-by-side") {
+      drawSideBySide();
+      return;
+    }
+    if (useCompare() && view === "difference") {
+      const dimsA = dimsOf(recordedRun);
+      const dimsB = dimsOf(compareRun);
+      const sameGrid = dimsA.rows === dimsB.rows && dimsA.experts === dimsB.experts;
+      if (!sameGrid || routesB.length === 0) {
+        // Honest fallback: different grids cannot be overlaid cell-wise.
+        drawSideBySide();
+        return;
+      }
+      drawDifferenceRegion(routesA, routesB);
+      return;
+    }
+    drawFrameRegion(0, w, routesA, timelineIndex, dimsOf(recordedRun));
   }
 
   function draw(): void {
@@ -204,9 +315,47 @@ export function initExpertMap(state: CompanionState): void {
     else drawLive();
   }
 
-  /** Reflect the current timeline position in label/controls and emit shared selection. */
+  function updateCompareLabel(): void {
+    const hasCompare = useCompare();
+    compareLegend.hidden = !(
+      hasCompare &&
+      compareView() === "difference" &&
+      dimsOf(recordedRun).rows === dimsOf(compareRun).rows &&
+      dimsOf(recordedRun).experts === dimsOf(compareRun).experts
+    );
+    compareBRow.hidden = !(hasCompare && !tlSync.checked);
+    if (!hasCompare) {
+      compareLabel.textContent = "";
+      return;
+    }
+    const routesA = routesOf(recordedRun);
+    const routesB = routesOf(compareRun);
+    const idxA = clampTimelineIndex(timelineIndex, routesA.length);
+    const idxB = clampTimelineIndex(compareIndex, routesB.length);
+    const cum = tlCumulative.checked;
+    const jac = jaccardSets(
+      pickSetAt(routesA, Math.max(0, idxA), cum),
+      pickSetAt(routesB, Math.max(0, idxB), cum),
+    );
+    const dimsA = dimsOf(recordedRun);
+    const dimsB = dimsOf(compareRun);
+    const sameGrid = dimsA.rows === dimsB.rows && dimsA.experts === dimsB.experts;
+    const seqA = idxA >= 0 ? routesA[idxA].seq : "?";
+    const seqB = idxB >= 0 ? routesB[idxB].seq : "?";
+    compareLabel.textContent =
+      `Compare A (${recordedRun?.label ?? recordedRun?.id.slice(0, 8)}) @ ${idxA + 1}/${routesA.length} (seq ${seqA})` +
+      ` vs B (${compareRun?.label ?? compareRun?.id.slice(0, 8)}) @ ${idxB + 1}/${routesB.length} (seq ${seqB})` +
+      ` · frame-set Jaccard ${jac === null ? "— (both empty)" : jac.toFixed(3)}${cum ? " (cumulative sets)" : ""}` +
+      ` · view=${compareView()}${tlSync.checked ? " · synced by relative position" : ""}` +
+      ` · B telemetry: ${compareRun?.telemetry?.quality ?? "?"}/${compareRun?.telemetry?.correlation ?? "?"}` +
+      (compareView() === "difference" && !sameGrid
+        ? " · grid dimensions differ — difference map unavailable, showing side-by-side instead."
+        : "");
+  }
+
+  /** Reflect run-A timeline position (label/controls), sync B, emit shared selection. */
   function applyTimelinePosition(emitSelection = true): void {
-    const routes = recordedRoutes();
+    const routes = routesOf(recordedRun);
     const idx = clampTimelineIndex(timelineIndex, routes.length);
     timelineIndex = idx < 0 ? 0 : idx;
     const hasRoutes = routes.length > 0;
@@ -215,11 +364,23 @@ export function initExpertMap(state: CompanionState): void {
     tlNext.disabled = !hasRoutes || timelineIndex >= routes.length - 1;
     if (!recordedRun) {
       tlLabel.textContent = "No recorded run loaded.";
+      updateCompareLabel();
       return;
     }
     if (!hasRoutes) {
       tlLabel.textContent = `Run has no recorded routes (telemetry quality: ${recordedRun.telemetry?.quality ?? "unknown"}).`;
+      updateCompareLabel();
       return;
+    }
+    // Sync B by relative position (absolute indexes across different-length
+    // recordings would pretend an alignment that window correlation cannot prove).
+    if (useCompare() && tlSync.checked) {
+      compareIndex = indexAtFraction(
+        indexFraction(timelineIndex, routes.length),
+        routesOf(compareRun).length,
+      );
+      if (compareIndex < 0) compareIndex = 0;
+      tlRangeB.value = String(compareIndex);
     }
     const route = routes[timelineIndex];
     const summary = summarizeRoute(route, timelineIndex);
@@ -229,17 +390,40 @@ export function initExpertMap(state: CompanionState): void {
       `Route ${timelineIndex + 1}/${routes.length} · seq ${summary.seq} · pos ${summary.pos ?? "?"} · ` +
       `token fed into pass: ${JSON.stringify(tokenText)} · picks ${summary.totalPicks} (missed ${summary.missedPicks})` +
       (tlCumulative.checked ? " · cumulative view" : " · single-pass view (blue = picked, red = missed/skipped)");
+    updateCompareLabel();
     if (emitSelection && recordedRun) {
+      const routesB = routesOf(compareRun);
+      const idxB = clampTimelineIndex(compareIndex, routesB.length);
       state.events.emit("timeline.positionChanged", {
         runId: recordedRun.id,
+        comparisonRunId: compareRun?.id,
         timelinePosition: timelineIndex,
+        comparisonTimelinePosition: idxB >= 0 ? idxB : undefined,
       });
       state.select({
         runId: recordedRun.id,
+        ...(compareRun ? { comparisonRunId: compareRun.id } : {}),
         telemetrySequence: summary.seq,
         ...(summary.pos !== undefined ? { tokenPosition: summary.pos } : {}),
       });
     }
+  }
+
+  function applyComparePositionB(): void {
+    const routesB = routesOf(compareRun);
+    const idx = clampTimelineIndex(compareIndex, routesB.length);
+    compareIndex = idx < 0 ? 0 : idx;
+    tlRangeB.disabled = routesB.length === 0;
+    tlBPrev.disabled = routesB.length === 0 || compareIndex <= 0;
+    tlBNext.disabled = routesB.length === 0 || compareIndex >= routesB.length - 1;
+    tlRangeB.value = String(compareIndex);
+    updateCompareLabel();
+    state.events.emit("timeline.positionChanged", {
+      runId: recordedRun?.id,
+      comparisonRunId: compareRun?.id,
+      timelinePosition: timelineIndex,
+      comparisonTimelinePosition: compareIndex,
+    });
   }
 
   async function loadRecordedRun(runId: string): Promise<void> {
@@ -254,12 +438,11 @@ export function initExpertMap(state: CompanionState): void {
       const run = (await api.getRun(runId)) as unknown as RunDetailShape;
       recordedRun = run;
       timelineIndex = 0;
-      const routes = recordedRoutes();
+      const routes = routesOf(run);
       tlRange.max = String(Math.max(0, routes.length - 1));
       tlRange.value = "0";
       const tel = run.telemetry;
-      const dims = recordedGridDims(routes, tel?.latestSnapshot);
-      refreshLayerOptionsFor(dims.layers);
+      refreshLayerOptionsFor(dimsOf(run).layers);
       const simulated = run.engine?.simulated || tel?.simulated ? " · SIMULATED" : "";
       metaEl.textContent =
         `recorded run ${run.label ?? run.id.slice(0, 8)} · status=${run.status ?? "?"} · ` +
@@ -270,10 +453,46 @@ export function initExpertMap(state: CompanionState): void {
       correlationNote.textContent =
         `Alignment caveat (${tel?.correlation ?? "unknown"}): ${tel?.correlationNote ?? "No correlation note recorded."} ` +
         `Route tokens (when shown) are the text fed INTO each pass — it predicts the following token, so mapping routes onto output text is approximate.`;
+      if (compareRun && compareRun.id === run.id) {
+        compareRun = undefined;
+        compareSelect.value = "";
+      }
       drawRecorded();
       applyTimelinePosition(false);
     } catch (err) {
       metaEl.textContent = `could not load recorded run: ${(err as Error).message}`;
+    }
+  }
+
+  async function loadCompareRun(runId: string): Promise<void> {
+    if (!runId) {
+      compareRun = undefined;
+      drawRecorded();
+      applyTimelinePosition(false);
+      return;
+    }
+    try {
+      const run = (await api.getRun(runId)) as unknown as RunDetailShape;
+      compareRun = run;
+      compareIndex = 0;
+      const routesB = routesOf(run);
+      tlRangeB.max = String(Math.max(0, routesB.length - 1));
+      tlRangeB.value = "0";
+      if (tlSync.checked) {
+        compareIndex = indexAtFraction(
+          indexFraction(timelineIndex, routesOf(recordedRun).length),
+          routesB.length,
+        );
+        if (compareIndex < 0) compareIndex = 0;
+        tlRangeB.value = String(compareIndex);
+      }
+      drawRecorded();
+      applyTimelinePosition(false);
+      if (recordedRun) {
+        state.select({ runId: recordedRun.id, comparisonRunId: run.id });
+      }
+    } catch (err) {
+      compareLabel.textContent = `could not load comparison run: ${(err as Error).message}`;
     }
   }
 
@@ -284,31 +503,36 @@ export function initExpertMap(state: CompanionState): void {
         title: string;
         runs: Array<{ id: string; label?: string; status: string; telemetryQuality: string; simulated?: boolean }>;
       }>;
-      const current = runSelect.value;
-      runSelect.replaceChildren();
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = "— select recorded run —";
-      runSelect.append(placeholder);
-      let optionCount = 0;
-      for (const exp of experiments) {
-        if (exp.runs.length === 0) continue;
-        const group = document.createElement("optgroup");
-        group.label = exp.title;
-        for (const run of exp.runs) {
-          const opt = document.createElement("option");
-          opt.value = run.id;
-          opt.textContent = `${run.label ?? run.id.slice(0, 8)} (${run.status}, telemetry: ${run.telemetryQuality}${run.simulated ? ", simulated" : ""})`;
-          group.append(opt);
-          optionCount++;
+      const build = (select: HTMLSelectElement, placeholder: string) => {
+        const current = select.value;
+        select.replaceChildren();
+        const ph = document.createElement("option");
+        ph.value = "";
+        ph.textContent = placeholder;
+        select.append(ph);
+        let count = 0;
+        for (const exp of experiments) {
+          if (exp.runs.length === 0) continue;
+          const group = document.createElement("optgroup");
+          group.label = exp.title;
+          for (const run of exp.runs) {
+            const opt = document.createElement("option");
+            opt.value = run.id;
+            opt.textContent = `${run.label ?? run.id.slice(0, 8)} (${run.status}, telemetry: ${run.telemetryQuality}${run.simulated ? ", simulated" : ""})`;
+            group.append(opt);
+            count++;
+          }
+          select.append(group);
         }
-        runSelect.append(group);
-      }
-      const wanted = current || state.selection.runId || "";
-      if (wanted && [...runSelect.options].some((o) => o.value === wanted)) {
-        runSelect.value = wanted;
-      }
-      if (optionCount === 0) runHint.textContent = "No recorded runs yet — run an experiment first.";
+        const wanted = current || state.selection.runId || "";
+        if (wanted && [...select.options].some((o) => o.value === wanted)) {
+          select.value = wanted;
+        }
+        return count;
+      };
+      const count = build(runSelect, "— select recorded run —");
+      build(compareSelect, "— none —");
+      if (count === 0) runHint.textContent = "No recorded runs yet — run an experiment first.";
     } catch {
       runHint.textContent = "Could not load recorded runs.";
     }
@@ -354,31 +578,113 @@ export function initExpertMap(state: CompanionState): void {
     }
   }
 
+  function reportRecordedCell(
+    tag: string,
+    run: RunDetailShape | undefined,
+    index: number,
+    dims: ReturnType<typeof recordedGridDims>,
+    row: number,
+    expert: number,
+  ): void {
+    const routes = routesOf(run);
+    const idx = clampTimelineIndex(index, routes.length);
+    if (idx < 0) return;
+    const summary = summarizeRoute(routes[idx], idx);
+    const key = `${row}:${expert}`;
+    const share = summary.pickedShares.get(key);
+    const cumCount = cumulativePickCounts(routes, idx + 1).counts.get(key) ?? 0;
+    selectionEl.textContent =
+      `${tag} layer row ${row} (model layer ${dims.layers[row]}), expert ${expert} — ` +
+      (share !== undefined
+        ? `picked in route seq ${summary.seq} (observed share ${share}‰${summary.missedCells.has(key) ? ", missed/skipped in that pass" : ""})`
+        : `not picked in route seq ${summary.seq}`) +
+      ` · cumulative picks up to here: ${cumCount}. Association within a window-correlated recording only.`;
+    layerSelect.value = String(row);
+    state.select({
+      ...(run?.id ? { runId: run.id } : {}),
+      layerId: dims.layers[row],
+      expertId: expert,
+      telemetrySequence: summary.seq,
+    });
+  }
+
   canvas.addEventListener("click", (e) => {
     const rect = canvas.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
     const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
 
     if (source === "recorded") {
-      const routes = recordedRoutes();
+      const view = compareView();
+      if (useCompare() && view === "side-by-side") {
+        const halfW = canvas.width / 2;
+        if (x < halfW) {
+          const dims = dimsOf(recordedRun);
+          const row = Math.min(dims.rows - 1, Math.floor((y / canvas.height) * dims.rows));
+          const expert = Math.min(dims.experts - 1, Math.floor((x / halfW) * dims.experts));
+          reportRecordedCell("Run A (left):", recordedRun, timelineIndex, dims, row, expert);
+        } else {
+          const dims = dimsOf(compareRun);
+          const row = Math.min(dims.rows - 1, Math.floor((y / canvas.height) * dims.rows));
+          const expert = Math.min(dims.experts - 1, Math.floor(((x - halfW) / halfW) * dims.experts));
+          reportRecordedCell("Run B (right):", compareRun, compareIndex, dims, row, expert);
+        }
+        drawRecorded();
+        return;
+      }
+      if (useCompare() && view === "difference") {
+        const dimsA = dimsOf(recordedRun);
+        const dimsB = dimsOf(compareRun);
+        const sameGrid = dimsA.rows === dimsB.rows && dimsA.experts === dimsB.experts;
+        if (sameGrid) {
+          const routesA = routesOf(recordedRun);
+          const routesB = routesOf(compareRun);
+          const idxA = clampTimelineIndex(timelineIndex, routesA.length);
+          const idxB = clampTimelineIndex(compareIndex, routesB.length);
+          if (idxA < 0 || idxB < 0) return;
+          const row = Math.min(dimsA.rows - 1, Math.floor((y / canvas.height) * dimsA.rows));
+          const expert = Math.min(dimsA.experts - 1, Math.floor((x / canvas.width) * dimsA.experts));
+          const key = `${row}:${expert}`;
+          const cum = tlCumulative.checked;
+          const setA = pickSetAt(routesA, idxA, cum);
+          const setB = pickSetAt(routesB, idxB, cum);
+          const sumA = summarizeRoute(routesA[idxA], idxA);
+          const sumB = summarizeRoute(routesB[idxB], idxB);
+          const cls = cum
+            ? classifyCell(setA.has(key), setB.has(key), false, false)
+            : classifyCell(setA.has(key), setB.has(key), sumA.missedCells.has(key), sumB.missedCells.has(key));
+          selectionEl.textContent =
+            `Difference map — layer row ${row} (model layer ${dimsA.layers[row]}), expert ${expert}: ` +
+            `class “${cls}” at A seq ${routesA[idxA].seq} / B seq ${routesB[idxB].seq}` +
+            `${cum ? " (cumulative sets)" : ""}. Classification of observed picks only — not causation.`;
+          layerSelect.value = String(row);
+          drawRecorded();
+          state.select({
+            runId: recordedRun?.id,
+            comparisonRunId: compareRun?.id,
+            layerId: dimsA.layers[row],
+            expertId: expert,
+            telemetrySequence: routesA[idxA].seq,
+          });
+          return;
+        }
+        // mismatched grids fall through to side-by-side handling below
+        const dims = dimsOf(recordedRun);
+        const row = Math.min(dims.rows - 1, Math.floor((y / canvas.height) * dims.rows));
+        const expert = Math.min(dims.experts - 1, Math.floor((x / canvas.width) * dims.experts));
+        reportRecordedCell("Run A:", recordedRun, timelineIndex, dims, row, expert);
+        drawRecorded();
+        return;
+      }
+      // single-run views (A, or B when view=b)
+      const useB = useCompare() && compareView() === "b";
+      const run = useB ? compareRun : recordedRun;
+      const routes = routesOf(run);
       if (routes.length === 0) return;
-      const dims = recordedGridDims(routes, recordedRun?.telemetry?.latestSnapshot);
+      const dims = dimsOf(run);
       const row = Math.min(dims.rows - 1, Math.floor((y / canvas.height) * dims.rows));
       const expert = Math.min(dims.experts - 1, Math.floor((x / canvas.width) * dims.experts));
-      const idx = clampTimelineIndex(timelineIndex, routes.length);
-      const summary = summarizeRoute(routes[idx], idx);
-      const key = `${row}:${expert}`;
-      const share = summary.pickedShares.get(key);
-      const cumCount = cumulativePickCounts(routes, idx + 1).counts.get(key) ?? 0;
-      selectionEl.textContent =
-        `Layer row ${row} (model layer ${dims.layers[row]}), expert ${expert} — ` +
-        (share !== undefined
-          ? `picked in route seq ${summary.seq} (observed share ${share}‰${summary.missedCells.has(key) ? ", missed/skipped in that pass" : ""})`
-          : `not picked in route seq ${summary.seq}`) +
-        ` · cumulative picks up to here: ${cumCount}. Association within a window-correlated recording only.`;
-      layerSelect.value = String(row);
+      reportRecordedCell(useB ? "Run B:" : "Run A:", run, useB ? compareIndex : timelineIndex, dims, row, expert);
       drawRecorded();
-      state.select({ layerId: dims.layers[row], expertId: expert, telemetrySequence: summary.seq });
       return;
     }
 
@@ -400,12 +706,12 @@ export function initExpertMap(state: CompanionState): void {
     draw();
     if (layerSelect.value !== "") {
       const row = Number(layerSelect.value);
-      const layers =
-        source === "recorded"
-          ? recordedRun
-            ? recordedGridDims(recordedRoutes(), recordedRun.telemetry?.latestSnapshot).layers
-            : snapshot?.layers
-          : snapshot?.layers;
+      let layers: number[] | undefined;
+      if (source === "recorded") {
+        layers = useCompare() && compareView() === "b" ? dimsOf(compareRun).layers : dimsOf(recordedRun).layers;
+      } else {
+        layers = snapshot?.layers;
+      }
       state.select({ layerId: layers?.[row] });
     }
   });
@@ -435,6 +741,26 @@ export function initExpertMap(state: CompanionState): void {
     void loadRecordedRun(runSelect.value);
   });
 
+  compareSelect.addEventListener("change", () => {
+    void loadCompareRun(compareSelect.value);
+  });
+
+  compareViewSelect.addEventListener("change", () => {
+    if (source === "recorded") {
+      const dims =
+        useCompare() && compareView() === "b" ? dimsOf(compareRun) : dimsOf(recordedRun);
+      refreshLayerOptionsFor(dims.layers);
+    }
+    drawRecorded();
+    updateCompareLabel();
+  });
+
+  tlSync.addEventListener("change", () => {
+    applyTimelinePosition(false);
+    applyComparePositionB();
+    drawRecorded();
+  });
+
   tlRange.addEventListener("input", () => {
     timelineIndex = Number(tlRange.value);
     drawRecorded();
@@ -455,11 +781,29 @@ export function initExpertMap(state: CompanionState): void {
     applyTimelinePosition(false);
   });
 
+  tlRangeB.addEventListener("input", () => {
+    compareIndex = Number(tlRangeB.value);
+    drawRecorded();
+    applyComparePositionB();
+  });
+  tlBPrev.addEventListener("click", () => {
+    compareIndex -= 1;
+    drawRecorded();
+    applyComparePositionB();
+  });
+  tlBNext.addEventListener("click", () => {
+    compareIndex += 1;
+    drawRecorded();
+    applyComparePositionB();
+  });
+
   // Shared selection: a run picked in the Experiments panel becomes the
-  // timeline candidate here (loaded immediately in recorded mode).
+  // timeline's run A (loaded immediately in recorded mode).
   state.events.on("run.selected", (event) => {
     const runId = (event.payload as { runId?: string } | undefined)?.runId;
     if (!runId) return;
+    // Ignore our own echoes when this run is already A (scrubbing re-selects A).
+    if (recordedRun?.id === runId && source === "recorded") return;
     runHint.textContent = `Run selected elsewhere (${runId.slice(0, 8)}…).`;
     if ([...runSelect.options].some((o) => o.value === runId)) {
       runSelect.value = runId;

@@ -44,6 +44,7 @@ try {
   const ui = await (await fetch(`${BASE}/`)).text();
   check("UI served", ui.includes("SmallTide Companion") && ui.includes("Expert Map"));
   check("recorded-run timeline controls present (M4)", ui.includes("expert-timeline") && ui.includes("expert-run-select"));
+  check("timeline compare controls present (M4-2)", ui.includes("expert-compare-select") && ui.includes("expert-compare-view") && ui.includes("Difference map"));
 
   const caps = await (await fetch(`${BASE}/api/capabilities`)).json();
   check("capabilities simulated + seed supported", caps.capabilities?.simulated === true);

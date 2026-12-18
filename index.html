@@ -66,6 +66,31 @@
               <label class="checkbox"><input id="expert-tl-cumulative" type="checkbox" /> cumulative up to position</label>
             </div>
             <div id="expert-timeline-label" class="status-text">No recorded run loaded.</div>
+            <div class="row" id="expert-compare-row">
+              <label>Compare with
+                <select id="expert-compare-select" aria-label="Comparison run B"><option value="">— none —</option></select>
+              </label>
+              <label>View
+                <select id="expert-compare-view">
+                  <option value="difference">Difference map</option>
+                  <option value="side-by-side">Side by side</option>
+                  <option value="a">Run A only</option>
+                  <option value="b">Run B only</option>
+                </select>
+              </label>
+              <label class="checkbox"><input id="expert-tl-sync" type="checkbox" checked /> sync by relative position</label>
+            </div>
+            <div class="row" id="expert-compare-b-row" hidden>
+              <span class="status-text">Run B:</span>
+              <button id="expert-tl-b-prev" type="button">Prev</button>
+              <input id="expert-tl-range-b" type="range" min="0" max="0" value="0" aria-label="Timeline position run B" />
+              <button id="expert-tl-b-next" type="button">Next</button>
+            </div>
+            <div id="expert-compare-label" class="status-text"></div>
+            <div id="expert-compare-legend" class="status-text" hidden>
+              Difference map: <span style="color:#4f9dde">■ both</span> · <span style="color:#e0a63c">■ only A</span> ·
+              <span style="color:#b48ce0">■ only B</span> · <span style="color:#e06c5c">■ missed/skipped in picking run</span>
+            </div>
             <p class="epistemic-note" id="expert-correlation-note" hidden></p>
           </div>
           <div class="row">

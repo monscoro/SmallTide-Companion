@@ -1,5 +1,5 @@
 /**
- * Recorded-run timeline helpers (Startup §14, M4 slice 1).
+ * Recorded-run timeline helpers (Startup §14, M4 slices 1–2).
  *
  * Pure functions over a run's normalized routes — the same data the
  * recorder persisted. They answer "what did routing look like at timeline
@@ -104,4 +104,66 @@ export function recordedGridDims(
           return pick?.layer ?? i;
         });
   return { rows, experts, layers: derivedLayers };
+}
+
+// ---------------------------------------------------------------------------
+// M4 slice 2 — two-run comparison helpers (pure)
+// ---------------------------------------------------------------------------
+
+export type CellClass = "both" | "onlyA" | "onlyB" | "missed" | "none";
+
+/**
+ * Classify one grid cell for the difference map.
+ * Missed precedence: a cell picked-but-missed (skipped) in the run(s) that
+ * picked it renders as "missed" so the skip stays visible instead of
+ * looking like a normal pick.
+ */
+export function classifyCell(
+  inA: boolean,
+  inB: boolean,
+  missedA: boolean,
+  missedB: boolean,
+): CellClass {
+  if (inA && inB) return missedA || missedB ? "missed" : "both";
+  if (inA) return missedA ? "missed" : "onlyA";
+  if (inB) return missedB ? "missed" : "onlyB";
+  return "none";
+}
+
+/** Set of picked `${layerRow}:${expert}` keys at one position (or cumulatively). */
+export function pickSetAt(
+  routes: NormalizedRoute[],
+  index: number,
+  cumulative: boolean,
+): Set<string> {
+  const out = new Set<string>();
+  if (routes.length === 0) return out;
+  const idx = clampTimelineIndex(index, routes.length);
+  const start = cumulative ? 0 : idx;
+  for (let i = start; i <= idx; i++) {
+    for (const pick of routes[i].picks) out.add(`${pick.layerRow}:${pick.expert}`);
+  }
+  return out;
+}
+
+/** Jaccard similarity of two cell sets; null when both are empty (unknown, not 0/1). */
+export function jaccardSets(a: Set<string>, b: Set<string>): number | null {
+  if (a.size === 0 && b.size === 0) return null;
+  let inter = 0;
+  for (const key of a) if (b.has(key)) inter++;
+  const union = a.size + b.size - inter;
+  return union > 0 ? inter / union : null;
+}
+
+/** Relative timeline position in [0, 1]; 0 for empty/single-route runs. */
+export function indexFraction(index: number, routeCount: number): number {
+  if (routeCount <= 1) return 0;
+  return Math.max(0, Math.min(1, index / (routeCount - 1)));
+}
+
+/** Map a relative position onto another run's index range (sync-by-fraction). */
+export function indexAtFraction(fraction: number, routeCount: number): number {
+  if (routeCount <= 0) return -1;
+  const f = Math.max(0, Math.min(1, fraction));
+  return Math.round(f * (routeCount - 1));
 }
