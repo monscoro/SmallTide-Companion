@@ -21,6 +21,13 @@ is the companion's own (independent of SmallTide's).
   (read-only) plus your own presets — apply to the Generation controls,
   save the current controls under a new name, update or delete your own.
   Persisted server-side with the experiment store.
+- **Preset scopes + collapsibles**: presets now carry a scope — *Generation*
+  (also manageable from a bar in the Generation Controls panel; applies to
+  chat controls) and *Experiments* (sidebar tabs; applying one sets the
+  freeze/job baseline, decoupled from later control tweaks, with a clear
+  button). Three experiment built-ins added (9 total, migrated into
+  existing stores). Preset areas and the Capabilities panel are collapsible
+  with persisted open/closed state.
 - **M4 slice 1 — recorded-run timeline** in the expert-map panel: switch the
   map source from *Live telemetry* to a *Recorded run*, scrub through its
   recorded routes (prev/next + slider, single-pass or cumulative view),

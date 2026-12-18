@@ -87,6 +87,12 @@
 - **Settings-Presets:** Store um `presets` erweitert (Migration: Alt-Stores bekommen Built-ins beim Laden), 6 Built-ins read-only (409 bei Modify/Delete, Save-as ist der Weg), eigene Presets mit CRUD + Namens-Eindeutigkeit. API `/api/presets`. UI: linke Sidebar im Experiments-Panel mit Apply/Save current/Update/Delete; Apply schreibt in die Generation Controls (diese gelten für Chat + neu eingefrorene Experimente).
 - **Verifikation:** Typecheck grün, 64/64 Tests (13 Files), Build grün, Smoke 21/21 (inkl. Tools-aus-403 und Preset-Seeding). Companion läuft mit `--webtools` auf :8080 gegen :7606.
 
+## 2026-12-18 — Preset-Scopes (Generation/Experiments), Collapse-UI
+
+- Nutzerfeedback umgesetzt: Capabilities-Panel einklappbar (Toggle im Panel-Header, Zustand in localStorage), Presets beidseitig einklappbar (Generation-Bar in den Controls + Experiments-Sidebar; Sidebar-Kollaps lässt das Experiments-Grid auf volle Breite wachsen).
+- **Zwei Preset-Scopes:** `SettingsPreset.scope: generation|experiment` (Migration: Alt-Einträge → generation; fehlende Built-ins werden beim Laden ergänzt — Live-Store erhielt die 3 neuen Experiment-Built-ins automatisch, Gesamt jetzt 9). Generation-Tab wirkt auf die Controls (zusätzlich eigene Preset-Bar im Generation-Controls-Panel mit Apply/Save); Experiments-Tab setzt einen persistierten **Baseline-Override** (`state.experimentBaseline`, localStorage), den Freeze sowie Repeat/Sweep/Varianten als Settings nutzen — entkoppelt von späteren Control-Tweaks, mit sichtbarer Anzeige + Clear-Button im Panel. Das Baseline-Endpoint selbst bleibt unverändert (server-seitig gefrorene Settings).
+- **Verifikation:** Typecheck grün, 65/65 Tests (Scope-Assertions in Store/Integration), Smoke 22 Checks inkl. neuer UI-Elemente, Live-Probe auf :8080: UI-Elemente vorhanden, Presets-API liefert 6 generation + 3 experiment Built-ins, scoped Create/Delete auf dem echten Store ok (Test-Preset wieder entfernt). Companion läuft neu auf :8080 (`--webtools`).
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |

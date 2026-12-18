@@ -58,6 +58,14 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
   tool exchanges are deliberately not recorded into experiments);
   **settings presets** (6 built-ins + own, CRUD via `/api/presets`,
   sidebar in Experiments, apply/save/update/delete).
+- **Preset scopes + collapsibles (2026-12-18)**: presets carry
+  `scope: generation|experiment` (+3 experiment built-ins, migrated into
+  existing stores). Generation presets are also manageable from a
+  collapsible bar in the Generation Controls; Experiments sidebar gained
+  Generation/Experiments tabs + collapse. Applying an experiment preset
+  sets a persisted baseline override used for freezing and
+  repeat/sweep/variant jobs (clearable in-panel), independent of later
+  control tweaks. Capabilities panel is collapsible (persisted).
 
 ## Incomplete functionality
 
@@ -110,7 +118,7 @@ testable state: `npm run typecheck`, `npm test` (44 tests),
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 13 files, **64 tests pass** (unit: SSE incl. tool_calls,
+- `npm test` — 13 files, **65 tests pass** (unit: SSE incl. tool_calls,
   normalization, collector, analysis, timeline/compare/alignment helpers,
   wire-settings gating per profile, webtools SSRF/parsing/execution with
   fake fetch, store, recorder terminal-merge + segments, presets;

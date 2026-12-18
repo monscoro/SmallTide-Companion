@@ -116,6 +116,14 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Presets: Store-Migration + 6 Built-ins (immutable), CRUD-API, Sidebar im Experiments-Panel (Apply/Save/Update/Delete), Integrationstests
 - [x] Verifikation: 64/64 Tests, Smoke 21/21, Live-Loop Qwen4: Search→Fetch(releases.rs)→Antwort mit Zitat; Companion läuft mit `--webtools` auf :8080
 
+## Preset-Scopes + Collapse-UI ✅ (2026-12-18)
+
+- [x] `scope: generation|experiment` im Vertrag/Store/API (+3 Experiment-Built-ins, Migration fehlender Built-ins beim Laden; Bestand → generation)
+- [x] Generation-Preset-Bar in den Generation Controls (Apply/Save, einklappbar, persistiert)
+- [x] Experiments-Sidebar: Tabs Generation/Experiments + Collapse; Experiments-Apply setzt persistierten Baseline-Override für Freeze + Repeat/Sweep/Varianten (Clear-Button + Anzeige-Zeile)
+- [x] Capabilities-Panel einklappbar (Toggle, localStorage)
+- [x] Verifikation: 65/65 Tests, Smoke 22, Live :8080 — 9 Presets (6+3), scoped CRUD auf echtem Store ok
+
 ## Nächste Schritte
 
 - [ ] **M5 Slice 1**: Routing-Feature-Extraktion (Layer×Expert-Frequenzen/Shares, Diversität, Co-Occurrence aus Recordings) als reines Analysis-Modul + Tests gegen Live-/Mock-Fixtures

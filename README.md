@@ -39,9 +39,12 @@ patches, forks, or instruments SmallTide.
   telemetry recorder** that polls independently of the browser tab — plus
   the stock upstream expert-map page proxied unchanged in an iframe.
 - **Recorded experiments**: freeze a prompt + settings, then run baseline /
-  repeats / parameter sweeps / prompt variants. **Settings presets** (left
-  sidebar) ship built-in and can be modified and saved under your own name
-  for reuse across chats and experiments. Every run persists exact
+  repeats / parameter sweeps / prompt variants. **Settings presets** exist
+  in two scopes — *Generation* (also as a bar in the Generation controls)
+  and *Experiments* (sidebar tabs in this panel; applied experiment presets
+  become the freeze/job baseline, independent of later control tweaks).
+  Built-ins are read-only; modified copies save under your own name. Both
+  preset areas and the Capabilities panel are collapsible. Every run persists exact
   input, requested vs. effective settings (with provenance), streamed
   output, timings, and raw + normalized routing telemetry with explicit
   observation quality and correlation labelling (`window-only` — upstream
