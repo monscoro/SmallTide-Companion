@@ -70,6 +70,15 @@
 - **Verifikation:** Typecheck grün, 37/37 Tests, Build grün, Smoke 15/15; Live-Gegenprobe auf :8080 (neuer Build): Compare-Controls im UI, Live-Runs A=`post-fix-check` (263 Routen) vs. B=`repeat-1` (118 Routen), beide 40×256 → Difference-Map aktivierbar, Frame-0-Jaccard über API-Daten ≈ 0.221.
 - **Nächster Schritt:** M4 Slice 3 (Output↔Route-Alignment nur relativ/approximativ, mit Unsicherheits-Anzeige) oder direkt M5-Slice 1 (Feature-Vektoren + PCA Pattern Space).
 
+## 2026-12-18 — M4 Slice 3 + M4-Abschluss: Output-Alignment (ehrlich approximativ)
+
+- Recorder-Erweiterung: `output.segments` (Emissionsreihenfolge, gleiche Kind aufeinanderfolgend gemergt) wird jetzt in jedem Run gespeichert — additive Schema-Ergänzung, alte Runs bleiben lesbar. Vertrag in `contracts/experiment.ts` (`OutputSegment`), Recorder-Test um Segment-Sequenz erweitert.
+- Alignment-Helfer (`segmentsForOutput`, `alignRouteToOutput`): Abbildung Route-Index → Output-Zeichenposition ausschließlich über relative Fortschritts-Fraktion, mit Unsicherheit ≈ ein Route-Schritt in Zeichen. Begründung im Code dokumentiert: keine Request-IDs (ST-GAP-001), keine Token-IDs für Output-Text (ST-GAP-002), Fed-in-Token-Semantik, ausgelassene Speculative-Rows → jede schärfere Zuordnung wäre Fabrikation.
+- UI: Alignment-Block im Expert-Panel (Run A): geschätzte Zeichenposition ± Band, Segment-Index/Kind, Snippet-Fenster mit ▸-Marker (nur textContent, nie HTML), Hinweis ob Emissionsreihenfolge aufgezeichnet oder für Alt-Runs angenommen wurde.
+- **Verifikation:** 44/44 Tests, Smoke 17/17 (inkl. Segment-Check am Mock-Run), Live-Gegenprobe: neuer Recorded Run (`m4-slice3-check`, 407 Completion-Tokens) mit Segmenten `[reasoning 467, content 467]`, Rekonstruktion von Content/Reasoning exakt, Alignment an der Routen-Mitte landet plausibel am Segment-Übergang.
+- **M4 damit komplett:** Timeline (Slice 1), Zwei-Runs-Vergleich (Slice 2), Alignment (Slice 3) — plus durchgängig Shared Selection. Restlimitationen sind Upstream-Gaps, keine Companion-TODOs mehr in M4.
+- **Nächster Schritt:** M5 Slice 1 (Routing-Feature-Extraktion als reines Analysis-Modul + Tests).
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |
@@ -78,6 +87,6 @@
 | M1 | Working Companion | ✅ 2026-12-18 (live-Verifikation ausstehend) |
 | M2 | Recorded Experiments | ✅ 2026-12-18 |
 | M3 | Controlled Variance | ✅ 2026-12-18 (v0.1.0) |
-| M4 | Interactive Expert Map | 🔄 Slices 1–2 (Timeline + Zwei-Runs-Vergleich) 2026-12-18; Slice 3 (Alignment) offen |
-| M5 | Routing-Pattern Analysis | ⏳ geplant (Groundwork in `analysis/routing.ts`) |
+| M4 | Interactive Expert Map | ✅ Komplett 2026-12-18 (Slices 1–3: Timeline, Vergleich, Alignment) |
+| M5 | Routing-Pattern Analysis | ⏳ Nächster Schritt (Slice 1: Feature-Extraktion) |
 | M6 | Documentation & Release Readiness | 🔄 v0.1.0-Doku fertig; Live-Verifikation + Beispiel-Experimente offen |

@@ -101,10 +101,17 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Canvas-Klicks kontextsensitiv (Zellklasse bzw. Seite A/B), Selection mit `comparisonRunId`
 - [x] Verifikation: 37/37 Tests, Smoke 15/15, Live-UI :8080 (A 263 vs. B 118 Routen, beide 40×256, Frame-0-Jaccard ≈ 0.221 über API-Daten)
 
+## M4 Slice 3 — Output-Alignment ✅ + M4 komplett (2026-12-18)
+
+- [x] Recorder speichert `output.segments` (Emissionsreihenfolge, gemergt) — additive Schema-Erweiterung, Alt-Runs lesbar
+- [x] Helfer `segmentsForOutput` (Fallback „angenommene Reihenfolge“ klar geflaggt) + `alignRouteToOutput` (relative Fortschritts-Schätzung, ±1 Route-Schritt Unsicherheit) + Tests
+- [x] UI: Alignment-Block (Run A) mit Zeichenposition/Band/Segment/Snippet (textContent), Toggle
+- [x] Verifikation: 44/44 Tests, Smoke 17/17, Live-Run `m4-slice3-check` (Segmente rekonstruieren Output exakt, Alignment an Routen-Mitte plausibel)
+
 ## Nächste Schritte
 
-- [ ] **M4 Slice 3**: Output↔Route-Alignment — nur relativ (Fortschritts-Fraktion), immer als approximativ gelabelt (Fed-in-Token-Semantik, ausgelassene Speculative-Rows, keine Token-IDs für Output-Text; ST-GAP-001/002). Keine exakten Segment-Behauptungen.
-- [ ] Danach **M5 Slice 1**: Routing-Feature-Vektoren + PCA *Routing Pattern Space* (reines Analysis-Modul zuerst)
+- [ ] **M5 Slice 1**: Routing-Feature-Extraktion (Layer×Expert-Frequenzen/Shares, Diversität, Co-Occurrence aus Recordings) als reines Analysis-Modul + Tests gegen Live-/Mock-Fixtures
+- [ ] **M5 Slice 2**: PCA *Routing Pattern Space* (gemeinsame gefittete Projektion, Fit-Kontext persistiert) + Scatter-View
 - [ ] Live-Backlog: Inkling-2/GLM-5-Pass, Ring-Overflow, Overhead-A/B
 
 ## Offene Fragen / Blocker

@@ -21,6 +21,13 @@ is the companion's own (independent of SmallTide's).
   missed), side-by-side frames and A/B-only views, and read the per-frame
   pick-set Jaccard next to the caveats. Different grid dimensions fall back
   to side-by-side with an explicit note instead of a fake overlay.
+- **M4 slice 3 — output alignment (completes M4)**: the recorder now stores
+  ordered output `segments` (reasoning/content emission order). The timeline
+  estimates the output character position for the current route by relative
+  progress — with an explicit ± one-route-step uncertainty band, segment
+  context and a snippet window. Older runs without segments use an assumed
+  reasoning-before-content order, labelled as such. No exact alignment is
+  claimed (window-only correlation; see ST-GAP-001/002).
 
 ### Fixed
 

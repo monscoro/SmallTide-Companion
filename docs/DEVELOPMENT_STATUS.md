@@ -1,15 +1,15 @@
 # Development Status
 
 _Last updated: 2026-12-18 (v0.1.0 + live Qwen4 verification & terminal-event
-bugfix + M4 slices 1–2 timelines). Read with `AGENTS.md` and
-`SCRATCHPAD.md` at session start._
+bugfix + M4 complete). Read with `AGENTS.md` and `SCRATCHPAD.md` at
+session start._
 
 ## Current milestone
 
-**M3 complete; M4 slices 1–2 (recorded timeline + two-run compare) done.**
-Repository is in a working, testable state: `npm run typecheck`,
-`npm test` (37 tests), `npm run build`, and `npm run smoke` (15 checks)
-all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
+**M4 complete (slices 1–3); M5 next.** Repository is in a working,
+testable state: `npm run typecheck`, `npm test` (44 tests),
+`npm run build`, and `npm run smoke` (17 checks) all pass (verified
+2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
 
@@ -42,14 +42,20 @@ all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
   views, per-frame pick-set Jaccard in the label, separate B scrubber when
   sync is off. Grid-dimension mismatch falls back to side-by-side with an
   explicit note (no fake overlay).
+- **M4 slice 3** — output alignment for run A: recorder now persists ordered
+  output `segments` (reasoning/content emission order); the timeline maps a
+  route position to an *approximate* output character position by relative
+  progress, with a ± one-route-step uncertainty band, segment context, and
+  a text snippet window. Older runs without segments fall back to an
+  explicitly labelled assumed order (reasoning before content). No exact
+  token alignment is claimed anywhere (see ST-GAP-001/002).
 
 ## Incomplete functionality
 
-- **M4 (rest)**: output-segment→route alignment view (must show alignment
-  uncertainty; routes alone cannot align exactly — see ST-GAP-001/002),
-  deeper shared selection (e.g. timeline position ↔ run-detail output
-  highlighting), independent (unsynced) per-run scrubbing already works via
-  the B slider when sync is off.
+- **M4 is complete.** Remaining alignment *fidelity* limits are upstream
+  gaps (ST-GAP-001 request ids, ST-GAP-002 token ids) — the view stays
+  relative-progress-only until those exist. Deeper cross-panel highlighting
+  (e.g. timeline ↔ run-detail text) can be revisited in M5 polish.
 - **M5**: routing feature extraction → PCA *Routing Pattern Space*,
   variance distributions, routing-oriented prompt exploration workflow.
 - **M6 remainder**: live verification campaign, example experiment pack,
@@ -95,13 +101,14 @@ all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 9 files, **37 tests pass** (unit: SSE, normalization,
-  collector, analysis, timeline + compare helpers, store, recorder
-  terminal-merge regression; integration: companion ↔ mock upstream incl.
-  recording, replay-no-inference, repeat job, compare, export, origin guard).
+- `npm test` — 10 files, **44 tests pass** (unit: SSE, normalization,
+  collector, analysis, timeline/compare/alignment helpers, store, recorder
+  terminal-merge + segments regression; integration: companion ↔ mock
+  upstream incl. recording, replay-no-inference, repeat job, compare,
+  export, origin guard).
 - `npm run build` — pass (tsc + Vite).
-- `npm run smoke` — 15/15 PASS against `--mock` (incl. timeline + compare
-  controls present + recorded routes available for the timeline).
+- `npm run smoke` — 17/17 PASS against `--mock` (incl. timeline + compare +
+  alignment controls and recorded output segments).
 - **Live Qwen4 verification** @ 127.0.0.1:7606 — 23/25 scripted checks pass
   (2 "failures" were model behaviour: budget consumed by reasoning), plus
   post-fix recorded run confirming `finishReason`/`usage` preservation.
@@ -110,13 +117,10 @@ all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Next recommended task
 
-1. **M4 slice 3:** output↔route alignment view — map a run's output text
-   progress onto timeline positions *relatively* (fraction of routes vs.
-   fraction of chunks/chars), always labelled approximate: route tokens are
-   fed-in tokens (predict the next token), speculative rows are omitted,
-   and no token ids exist for emitted text (ST-GAP-001/002). No exact
-   segment claims.
-2. Then **M5 slice 1:** routing feature extraction + PCA *Routing Pattern
-   Space* over recorded experiments (pure analysis module first).
+1. **M5 slice 1:** routing feature extraction as a pure analysis module
+   (layer×expert frequencies/shares, diversity, co-occurrence from recorded
+   runs) with unit tests against live + mock fixtures — no UI yet.
+2. **M5 slice 2:** PCA *Routing Pattern Space* (common fitted projection,
+   persisted fit context) + scatter view over recorded experiments.
 3. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
    ring-overflow rates, controlled polling-overhead A/B.
