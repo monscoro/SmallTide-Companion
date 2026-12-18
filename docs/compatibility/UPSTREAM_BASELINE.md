@@ -173,7 +173,10 @@ deltas/refinements vs. the source-only baseline:
 - Client disconnect mid-stream: `route_seq` plateaus and `busy` clears
   within ~1 s — consistent with engine abort (one indirect observation).
 - Same prompt + `seed=42` still yielded different outputs across runs
-  (311 vs. 730 completion tokens): seed acceptance ≠ determinism.
+  (311 vs. 730 completion tokens): seed acceptance ≠ determinism. Within a
+  long-lived serving process, session/prefix-cache state is an additional
+  unobservable variable between requests — recorded runs can freeze only
+  the client-side input and settings, never the server's internal state.
 - Collector at 250 ms over short generations: quality `observed`, zero
   sequence gaps; collected routes (131–263) are fewer than emitted tokens
   because speculative intermediate rows are omitted upstream.

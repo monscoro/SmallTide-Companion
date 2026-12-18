@@ -86,10 +86,19 @@ Zuletzt aktualisiert: 2026-12-18 (M0–M3 abgeschlossen, v0.1.0)
 - [x] Seed-Ehrlichkeit: gleicher Seed+Prompt → unterschiedliche Outputs beobachtet (keine Determinismus-Behauptung)
 - [ ] Offen: Inkling-2/GLM-5 live, GLM-404s, Non-Loopback-Token-Sichtbarkeit, Ring-Overflow-Raten, Polling-Overhead-A/B (kontrolliert)
 
+## M4 Slice 1 — Recorded-Run-Timeline ✅ (2026-12-18)
+
+- [x] Reine Helfer `src/analysis/timeline.ts` + 6 Unit-Tests
+- [x] Expert-Panel: Source Live/Recorded, Run-Picker (nach Experimenten gruppiert), Scrubber (Prev/Next/Range), Single-Pass (blau/red missed) + kumulativ, Label mit Seq/Pos/Token/Picks
+- [x] Correlation-Caveat im Panel (window-only + Fed-in-Token-Semantik)
+- [x] Shared Selection: `run.selected` aus Experiments → Timeline lädt mit; Scrubben → `timeline.positionChanged`/`token.selected`; Canvas-Klick meldet Frame-Pick + kumulative Picks
+- [x] Smoke erweitert (Timeline-Controls + Routen im Run), 14/14; Live-UI auf :8080 mit neuem Build, 4 Live-Runs im Picker (größter: 263 Routen scrub-bereit)
+
 ## Nächste Schritte
 
-- [ ] **M4 Slice 1**: Recorded-Run-Timeline im Expert-Map-Panel (Run wählen → aufgezeichnete Routes scrubben, `WorkspaceSelection`-Sync, Caveat „window-only“ sichtbar; Live-Recordings als Fixtures)
-- [ ] Danach M4 Rest (Routing-Difference-Map, Segment-Alignment mit Unsicherheit) → M5 (Feature-Vektoren, PCA Routing Pattern Space)
+- [ ] **M4 Slice 2**: Zwei-Runs-Differenz in der Timeline (synchron scrubben, nur-in-einem-Run-Picks hervorheben; Overlap-Metriken existieren)
+- [ ] Danach M4 Rest (Segment-Alignment mit Unsicherheit) → M5 (Feature-Vektoren, PCA Routing Pattern Space)
+- [ ] Live-Backlog: Inkling-2/GLM-5-Pass, Ring-Overflow, Overhead-A/B
 
 ## Offene Fragen / Blocker
 

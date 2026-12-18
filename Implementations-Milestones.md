@@ -53,6 +53,15 @@
 - Details: `CAPABILITY_MATRIX.md` („Live verification“), `UPSTREAM_BASELINE.md` (Addendum), `DEVELOPMENT_STATUS.md`. Lokaler Commit, kein Push.
 - **Nächster Schritt:** M4 Slice 1 (Recorded-Run-Timeline im Expert-Map-Panel; die Live-Recordings dienen als Fixtures).
 
+## 2026-12-18 — M4 Slice 1: Recorded-Run-Timeline im Expert-Map-Panel
+
+- Ausgangslage: Live-Canvas + Stock-Iframe vorhanden, Runs mit normalisierten Routen im Store; fehlte der Offline-Zugriff der Map auf Recordings.
+- Umsetzung: Quellen-Umschalter *Live / Recorded Run* im Expert-Panel. Recorded-Modus lädt Run-Details (`GET /api/runs/:id`), gruppierte Run-Auswahl nach Experimenten, Scrubber (Prev/Next + Range) über `telemetry.routes`, Single-Pass-Ansicht (blau = gepickt, rot = missed/skipped) oder kumulativ bis zur Position; Label mit Index/Seq/Pos/Token-Text/Pick-Z counts. Die Correlation-Caveat (`window-only` + Hinweis „Token wird in den Pass gefüttert und sagt das nächste Token vorher“) wird direkt im Panel gerendert, nicht nur im Run-Detail.
+- Shared Selection verdrahtet: Run-Klick im Experiments-Panel (`run.selected`) lädt denselben Run in der Timeline (wenn Recorded aktiv bzw. als Kandidat); Scrubben emittiert `timeline.positionChanged` + `token.selected`; Canvas-Klick im Recorded-Modus meldet Pick-Status im Frame + kumulative Picks bis hierher. Layer-Optionen werden modusabhängig aus Snapshot- bzw. Recording-Dimensionen gebaut.
+- Reine Helfer in `src/analysis/timeline.ts` (`summarizeRoute`, `cumulativePickCounts`, `clampTimelineIndex`, `recordedGridDims`) mit 6 Unit-Tests; Smoke um Timeline-Controls + „Run trägt Routen für die Timeline“ erweitert.
+- **Verifikation:** Typecheck grün, 30/30 Tests, Build grün, Smoke 14/14; Live-Gegenprobe über die neu gestartete UI (8080 gegen :7606): Timeline-Controls im HTML, 4 Live-Runs im Picker, größter Run mit 263 Routen (320 Picks/Route, 40×256-Grid) scrub-bereit. Companion läuft mit neuem Build weiter auf :8080.
+- **Nächster Schritt:** M4 Slice 2 — Zwei-Runs-Vergleich in der Timeline (synchron scrubben / Differenzen hervorheben), gespeist aus den vorhandenen Overlap-Metriken.
+
 ## Meilenstein-Status
 
 | Meilenstein | Inhalt (Kurz) | Status |
@@ -61,6 +70,6 @@
 | M1 | Working Companion | ✅ 2026-12-18 (live-Verifikation ausstehend) |
 | M2 | Recorded Experiments | ✅ 2026-12-18 |
 | M3 | Controlled Variance | ✅ 2026-12-18 (v0.1.0) |
-| M4 | Interactive Expert Map | ⏳ nächster Schritt (Timeline-Slice) |
+| M4 | Interactive Expert Map | 🔄 Slice 1 (Recorded-Timeline) 2026-12-18; Slice 2 (Zwei-Runs-Differenz) offen |
 | M5 | Routing-Pattern Analysis | ⏳ geplant (Groundwork in `analysis/routing.ts`) |
 | M6 | Documentation & Release Readiness | 🔄 v0.1.0-Doku fertig; Live-Verifikation + Beispiel-Experimente offen |

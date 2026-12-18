@@ -1,13 +1,15 @@
 # Development Status
 
 _Last updated: 2026-12-18 (v0.1.0 + live Qwen4 verification & terminal-event
-bugfix). Read with `AGENTS.md` and `SCRATCHPAD.md` at session start._
+bugfix + M4 slice 1 recorded-run timeline). Read with `AGENTS.md` and
+`SCRATCHPAD.md` at session start._
 
 ## Current milestone
 
-**M3 complete (MVP code-complete); M4 next.** Repository is in a working,
-testable state: `npm run typecheck`, `npm test` (23 tests), `npm run build`,
-and `npm run smoke` all pass (verified 2026-12-18).
+**M3 complete; M4 slice 1 (recorded-run timeline) done, M4 continues.**
+Repository is in a working, testable state: `npm run typecheck`,
+`npm test` (30 tests), `npm run build`, and `npm run smoke` (14 checks)
+all pass (verified 2026-12-18, incl. live against Qwen4 :7606).
 
 ## Completed functionality
 
@@ -26,12 +28,20 @@ and `npm run smoke` all pass (verified 2026-12-18).
   prompt variants; comparison metrics (text variance + routing overlap/
   entropy) in UI and API; reproducibility provenance (requested vs.
   server-default-source vs. unknown).
+- **M4 slice 1** — Recorded-run timeline in the expert-map panel: source
+  switch Live/Recorded, run picker (grouped by experiment), prev/next +
+  scrubber + cumulative toggle over a run's normalized routes, per-route
+  picks/missed rendering, correlation caveat rendered in-panel, shared
+  selection sync (`run.selected` from Experiments loads the same run here;
+  scrubbing emits `timeline.positionChanged`/`token.selected`).
+  Pure helpers in `src/analysis/timeline.ts` (unit-tested).
 
 ## Incomplete functionality
 
-- **M4**: recorded-run expert-map timelines, shared selection sync across
-  panels beyond live expert picking, routing-difference map, output-segment
-  alignment views (must show alignment uncertainty).
+- **M4 (rest)**: routing-difference map between two recorded runs,
+  output-segment→route alignment views (must show alignment uncertainty;
+  routes alone cannot align exactly — see ST-GAP-001/002), deeper shared
+  selection (e.g. timeline position ↔ run-detail output highlighting).
 - **M5**: routing feature extraction → PCA *Routing Pattern Space*,
   variance distributions, routing-oriented prompt exploration workflow.
 - **M6 remainder**: live verification campaign, example experiment pack,
@@ -77,13 +87,13 @@ and `npm run smoke` all pass (verified 2026-12-18).
 ## Test status (2026-12-18)
 
 - `npm run typecheck` — pass (server + UI).
-- `npm test` — 7 files, **24 tests pass** (unit: SSE, normalization,
-  collector, analysis, store, recorder terminal-merge regression;
-  integration: companion ↔ mock upstream incl. recording,
+- `npm test` — 8 files, **30 tests pass** (unit: SSE, normalization,
+  collector, analysis, timeline helpers, store, recorder terminal-merge
+  regression; integration: companion ↔ mock upstream incl. recording,
   replay-no-inference, repeat job, compare, export, origin guard).
 - `npm run build` — pass (tsc + Vite).
-- `npm run smoke` — 12/12 PASS against `--mock` (UI, API, recorded stream,
-  repeat, export, stock proxy).
+- `npm run smoke` — 14/14 PASS against `--mock` (incl. timeline controls
+  present + recorded routes available for the timeline).
 - **Live Qwen4 verification** @ 127.0.0.1:7606 — 23/25 scripted checks pass
   (2 "failures" were model behaviour: budget consumed by reasoning), plus
   post-fix recorded run confirming `finishReason`/`usage` preservation.
@@ -92,9 +102,9 @@ and `npm run smoke` all pass (verified 2026-12-18).
 
 ## Next recommended task
 
-1. **M4 slice 1:** recorded-run timeline in the expert-map panel —
-   select a run, scrub its recorded routes (shared `WorkspaceSelection`),
-   with the window-correlation caveat rendered next to the canvas.
-   (Live Qwen4 recordings from the verification pass are ready-made fixtures.)
+1. **M4 slice 2:** two-run routing comparison inside the timeline —
+   scrub run A and run B in sync (or side-by-side frames), highlight
+   picks present in only one run, keep the window-only caveat visible.
+   The existing compare metrics (`routingOverlap`) already feed this.
 2. Remaining live backlog when servers are available: Inkling-2/GLM-5 pass,
    ring-overflow rates, controlled polling-overhead A/B.

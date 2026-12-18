@@ -6,6 +6,16 @@ is the companion's own (independent of SmallTide's).
 
 ## [Unreleased]
 
+### Added
+
+- **M4 slice 1 — recorded-run timeline** in the expert-map panel: switch the
+  map source from *Live telemetry* to a *Recorded run*, scrub through its
+  recorded routes (prev/next + slider, single-pass or cumulative view),
+  see per-route picks/missed cells with seq/pos/token context, and keep the
+  window-only correlation caveat in-panel. Selecting a run in Experiments
+  loads it here too (shared selection state); scrubbing emits timeline/token
+  selection events. No live engine needed while scrubbing.
+
 ### Fixed
 
 - Recorder no longer loses `finishReason`/`usage`: live Qwen4 streams split
