@@ -599,6 +599,12 @@ export function createCompanionApp(config: CompanionConfig): CompanionApp {
           sendJson(res, 200, controller.listJobs());
           return;
         }
+        if (method === "POST" && parts[2] && parts[3] === "cancel") {
+          const job = controller.requestCancel(parts[2]);
+          if (!job) return sendError(res, 404, "Unknown job");
+          sendJson(res, 200, job);
+          return;
+        }
         if (method === "GET" && parts[2]) {
           const job = controller.getJob(parts[2]);
           if (!job) return sendError(res, 404, "Unknown job");

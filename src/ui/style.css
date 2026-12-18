@@ -93,4 +93,16 @@ textarea { width: 100%; resize: vertical; }
 .preset-list li button.selected { border-color: var(--accent); background: #1d4e6e; }
 .preset-list .preset-name { font-weight: 600; display: block; }
 .preset-list .preset-summary { color: var(--muted); font-size: 11px; display: block; word-break: break-word; }
+.exp-feedback { border-radius: 6px; padding: 8px 10px; margin: 6px 0 10px; font-size: 13px; border: 1px solid var(--border); background: var(--panel-2); }
+.exp-feedback.success { border-color: var(--accent-2); background: #16241a; }
+.exp-feedback.error { border-color: var(--danger); background: #2a1815; }
+.exp-feedback.info { border-color: var(--accent); background: #12202e; }
+.job-progress { border: 1px solid var(--accent); border-radius: 6px; padding: 10px; margin: 8px 0; background: #12202e; }
+.progress-track { height: 12px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); overflow: hidden; margin: 6px 0; }
+#job-progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.4s ease; }
+.job-chip { font-size: 11px; padding: 2px 8px; }
+.sweep-preview { position: relative; height: 34px; margin: 4px 4px 0; border-bottom: 1px solid var(--border); }
+.sweep-preview .tick { position: absolute; bottom: 0; width: 2px; height: 12px; background: var(--accent); transform: translateX(-1px); }
+.sweep-preview .tick-label { position: absolute; bottom: 14px; transform: translateX(-50%); font-size: 10px; color: var(--muted); white-space: nowrap; }
+.sweep-preview .tick-end { position: absolute; bottom: 0; font-size: 10px; color: var(--muted); }
 a { color: var(--accent); }

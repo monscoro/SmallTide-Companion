@@ -18,7 +18,7 @@ import { RunRecorder } from "./recorder.js";
 import type { JsonExperimentStore } from "./store.js";
 
 export type JobKind = "single" | "repeat" | "sweep" | "prompt-variants";
-export type JobStatus = "queued" | "running" | "completed" | "failed";
+export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
 export interface Job {
   id: string;
@@ -31,6 +31,11 @@ export interface Job {
   error?: string;
   createdAt: string;
   updatedAt: string;
+  /** Cancel requested via UI/API: takes effect after the current run. */
+  cancelRequested?: boolean;
+  /** Label of the step currently generating (progress visibility). */
+  currentLabel?: string;
+  currentRunId?: string;
 }
 
 export interface RepeatPlan {
@@ -81,6 +86,17 @@ export class ExperimentController {
     return [...this.#jobs.values()].map((j) => structuredClone(j));
   }
 
+  /** Request cancellation: the current generation finishes, then the job stops. */
+  requestCancel(jobId: string): Job | undefined {
+    const job = this.#jobs.get(jobId);
+    if (!job) return undefined;
+    if (job.status === "running") {
+      job.cancelRequested = true;
+      job.updatedAt = new Date().toISOString();
+    }
+    return structuredClone(job);
+  }
+
   async #requireExperiment(id: string): Promise<Experiment> {
     const exp = await this.store.getExperiment(id);
     if (!exp) throw new Error(`Unknown experiment ${id}`);
@@ -114,20 +130,33 @@ export class ExperimentController {
     void (async () => {
       try {
         for (const step of steps) {
+          if (job.cancelRequested) {
+            job.status = "cancelled";
+            break;
+          }
+          job.currentLabel = step.label;
+          job.updatedAt = new Date().toISOString();
           const run = await this.#recorder.execute(experiment, {
             settings: step.settings,
             label: step.label,
             inputOverride: step.inputOverride,
+            onRunCreated: (runId) => {
+              job.currentRunId = runId;
+              job.updatedAt = new Date().toISOString();
+            },
           });
           job.runIds.push(run.id);
           job.completed++;
+          job.currentRunId = undefined;
           job.updatedAt = new Date().toISOString();
         }
-        job.status = "completed";
+        if (job.status !== "cancelled") job.status = "completed";
       } catch (err) {
         job.status = "failed";
         job.error = err instanceof Error ? err.message : String(err);
       }
+      job.currentLabel = undefined;
+      job.currentRunId = undefined;
       job.updatedAt = new Date().toISOString();
     })();
     return structuredClone(job);
@@ -165,6 +194,12 @@ export class ExperimentController {
     const exp = await this.#requireExperiment(experimentId);
     if (!Array.isArray(plan.values) || plan.values.length === 0) {
       throw new Error("Sweep requires at least one value");
+    }
+    if (plan.values.length > 50) {
+      throw new Error("Sweep is bounded to 50 values per job (narrow the range or increase the step)");
+    }
+    if (!plan.values.every((v) => typeof v === "number" && Number.isFinite(v))) {
+      throw new Error("Sweep values must all be finite numbers");
     }
     const trials = Math.max(1, Math.min(10, Math.floor(plan.trialsPerSetting ?? 1) || 1));
     const steps: PlannedStep[] = [];

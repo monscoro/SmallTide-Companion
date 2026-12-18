@@ -7,6 +7,7 @@ import {
   type CompanionState,
 } from "./state.js";
 import type { GenerationSettings } from "../contracts/engine.js";
+import { buildSweepValues, SWEEP_PARAM_DEFAULTS } from "../experiments/sweep.js";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -52,13 +53,15 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
 
   function syncButtons(): void {
     const has = Boolean(currentExperiment());
-    for (const id of ["run-baseline-btn", "run-repeat-btn", "run-sweep-btn", "variant-add-btn", "exp-delete-btn"]) {
+    for (const id of ["run-baseline-btn", "run-repeat-btn", "variant-add-btn", "exp-delete-btn"]) {
       el<HTMLButtonElement>(id).disabled = !has;
     }
     el<HTMLButtonElement>("run-variants-btn").disabled = !has || variants.length === 0;
     const exportLink = el<HTMLAnchorElement>("exp-export-link");
     exportLink.hidden = !has;
     if (has) exportLink.href = `/api/experiments/${state.selectedExperimentId}/export`;
+    // Sweep button enablement also depends on a valid range (see builder).
+    updateSweepPreview();
   }
 
   function renderVariantList(): void {
@@ -202,16 +205,81 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     renderVariantList();
   }
 
+  // Prominent feedback banner (freeze + job lifecycle). role=status in HTML.
+  function setExpFeedback(kind: "success" | "error" | "info", text: string): void {
+    const banner = el("exp-feedback");
+    banner.hidden = false;
+    banner.className = `exp-feedback ${kind}`;
+    banner.textContent = text;
+  }
+
+  let currentJobId: string | undefined;
+  const JOB_KIND_LABELS: Record<string, string> = {
+    single: "Baseline run",
+    repeat: "Repeat runs",
+    sweep: "Parameter sweep",
+    "prompt-variants": "Prompt variants",
+  };
+
+  function renderJobProgress(job: AnyRecord): void {
+    const card = el("job-progress");
+    card.hidden = false;
+    const kindLabel = JOB_KIND_LABELS[String(job.kind)] ?? String(job.kind);
+    const status = String(job.status);
+    el("job-progress-title").textContent = `${kindLabel} — ${status}${job.cancelRequested ? " (stop requested…)" : ""}`;
+    const total = Number(job.total ?? 0);
+    const completed = Number(job.completed ?? 0);
+    const elapsed = job.createdAt
+      ? Math.max(0, Math.round((Date.now() - new Date(String(job.createdAt)).getTime()) / 1000))
+      : 0;
+    const running = job.currentLabel ? ` · running: ${String(job.currentLabel)}` : "";
+    el("job-progress-text").textContent = `${completed}/${total} runs${running} · ${elapsed}s elapsed`;
+    const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+    el("job-progress-bar").style.width = `${status === "running" && pct === 0 ? 4 : pct}%`;
+    el<HTMLButtonElement>("job-stop-btn").hidden = status !== "running";
+    // Chips for finished runs (click → replay detail below).
+    const chips = el("job-progress-runs");
+    chips.replaceChildren();
+    const runIds = (job.runIds as string[] | undefined) ?? [];
+    runIds.forEach((runId, i) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "job-chip";
+      chip.textContent = `run ${i + 1}: ${runId.slice(0, 8)}…`;
+      chip.title = `Show recording of run ${runId}`;
+      chip.addEventListener("click", () => void showRunDetail(runId));
+      chips.append(chip);
+    });
+    jobStatus.textContent = `job ${String(job.kind)}: ${status} — ${completed}/${total} runs${running}`;
+  }
+
+  el<HTMLButtonElement>("job-stop-btn").addEventListener("click", async () => {
+    if (!currentJobId) return;
+    await api.cancelJob(currentJobId).catch(() => undefined);
+    setExpFeedback("info", "Stop requested — the current generation finishes, then the job stops. No further runs will start.");
+  });
+
   async function pollJob(jobId: string): Promise<void> {
     for (;;) {
       const job = (await api.getJob(jobId).catch(() => undefined)) as AnyRecord | undefined;
       if (!job) {
         jobStatus.textContent = "job state unavailable";
+        setExpFeedback("error", "Job state unavailable — the companion server may have restarted.");
         return;
       }
-      jobStatus.textContent = `job ${String(job.kind)}: ${String(job.status)} — ${String(job.completed)}/${String(job.total)} runs`;
-      if (job.status === "completed" || job.status === "failed") {
-        if (job.error) jobStatus.textContent += ` · error: ${String(job.error)}`;
+      renderJobProgress(job);
+      // Live-insert running/finished rows into the table while polling.
+      await refreshExperiments();
+      const status = String(job.status);
+      if (status === "completed" || status === "failed" || status === "cancelled") {
+        const kindLabel = JOB_KIND_LABELS[String(job.kind)] ?? String(job.kind);
+        if (status === "completed") {
+          setExpFeedback("success", `${kindLabel} finished: ${String(job.completed)}/${String(job.total)} runs recorded. Click a run (or a chip above) to replay/compare.`);
+        } else if (status === "cancelled") {
+          setExpFeedback("info", `${kindLabel} stopped after the current run: ${String(job.completed)}/${String(job.total)} runs recorded.`);
+        } else {
+          setExpFeedback("error", `${kindLabel} failed: ${String(job.error ?? "unknown error")} (${String(job.completed)}/${String(job.total)} runs recorded).`);
+        }
         state.events.emit("run.completed", { jobId });
         await refreshExperiments();
         return;
@@ -221,7 +289,11 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
   }
 
   function startJob(job: AnyRecord): void {
-    void pollJob(String(job.id));
+    currentJobId = String(job.id);
+    const kindLabel = JOB_KIND_LABELS[String(job.kind)] ?? String(job.kind);
+    setExpFeedback("info", `${kindLabel} started — ${String(job.total)} run(s) queued. Progress appears here and in the runs table.`);
+    jobStatus.textContent = `${kindLabel} started…`;
+    void pollJob(currentJobId);
   }
 
   // ---- settings presets (left sidebar) ----
@@ -420,26 +492,43 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       }
     }
     if (frozenMessages.length === 0 || !frozenMessages.some((m) => m.role === "user")) {
-      jobStatus.textContent =
+      const msg =
         "Nothing to freeze yet — type a prompt in the chat box (sending is optional) or send a message first.";
+      jobStatus.textContent = msg;
+      setExpFeedback("error", msg);
       return;
     }
-    const created = await api.createExperiment({
-      title,
-      systemPrompt,
-      messages: frozenMessages,
-      settings: jobSettings(),
-      variedVariables: [],
-    }).catch((err) => {
-      jobStatus.textContent = `freeze failed: ${(err as Error).message}`;
-      return undefined;
-    });
-    if (!created) return;
-    state.selectedExperimentId = String(created.id);
-    state.select({ experimentId: state.selectedExperimentId });
-    await refreshExperiments();
-    jobStatus.textContent =
-      `frozen experiment "${title}" (${frozenMessages.length} message${frozenMessages.length === 1 ? "" : "s"}) — input and baseline settings are now immutable for runs`;
+    const freezeBtn = el<HTMLButtonElement>("exp-freeze-btn");
+    freezeBtn.disabled = true;
+    const originalLabel = freezeBtn.textContent;
+    freezeBtn.textContent = "Freezing…";
+    setExpFeedback("info", `Freezing “${title}” (${frozenMessages.length} message(s))…`);
+    try {
+      const created = await api.createExperiment({
+        title,
+        systemPrompt,
+        messages: frozenMessages,
+        settings: jobSettings(),
+        variedVariables: [],
+      });
+      state.selectedExperimentId = String(created.id);
+      state.select({ experimentId: state.selectedExperimentId });
+      await refreshExperiments();
+      const source = state.experimentBaseline
+        ? `baseline settings from experiment preset “${state.experimentBaseline.name}”`
+        : "baseline settings from the Generation controls";
+      const msg =
+        `Frozen experiment “${title}” (${frozenMessages.length} message${frozenMessages.length === 1 ? "" : "s"}, ${source}) — input and baseline are now immutable. Next: Run baseline / Repeat / Sweep.`;
+      jobStatus.textContent = msg;
+      setExpFeedback("success", `✓ ${msg}`);
+    } catch (err) {
+      const msg = `Freeze failed: ${(err as Error).message}`;
+      jobStatus.textContent = msg;
+      setExpFeedback("error", msg);
+    } finally {
+      freezeBtn.disabled = false;
+      freezeBtn.textContent = originalLabel;
+    }
   });
 
   select.addEventListener("change", () => {
@@ -463,20 +552,92 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     const count = Math.max(1, Number(el<HTMLInputElement>("repeat-count").value) || 1);
     startJob(await api.repeat(id, { count, settings: jobSettings() }));
   });
+  // ---- sweep range builder: min/max/step with a live visual preview ----
+  let sweepValues: number[] = [];
+  function readSweepRange(): { param: string; min: number; max: number; step: number; trials: number; integer: boolean } {
+    const param = el<HTMLSelectElement>("sweep-param").value;
+    const defaults = SWEEP_PARAM_DEFAULTS[param];
+    return {
+      param,
+      min: Number(el<HTMLInputElement>("sweep-min").value),
+      max: Number(el<HTMLInputElement>("sweep-max").value),
+      step: Number(el<HTMLInputElement>("sweep-step").value),
+      trials: Math.max(1, Math.floor(Number(el<HTMLInputElement>("sweep-trials").value) || 1)),
+      integer: Boolean(defaults?.integer),
+    };
+  }
+
+  function updateSweepPreview(): void {
+    const preview = el("sweep-preview");
+    const text = el("sweep-preview-text");
+    const btn = el<HTMLButtonElement>("run-sweep-btn");
+    const { param, min, max, step, trials, integer } = readSweepRange();
+    const built = buildSweepValues({ min, max, step, integer });
+    if (!built.ok) {
+      sweepValues = [];
+      preview.replaceChildren();
+      text.textContent = built.error;
+      text.style.color = "var(--danger)";
+      btn.disabled = true;
+      return;
+    }
+    sweepValues = built.values;
+    text.style.color = "";
+    const shown = built.values.map((v) => (integer ? String(v) : String(Math.round(v * 1000) / 1000)));
+    text.textContent =
+      `${param}: ${built.values.length} value(s) [${shown.join(", ")}] × ${trials} trial(s) = ${built.values.length * trials} runs` +
+      (!currentExperiment() ? " — select/create an experiment to enable Sweep." : "");
+    btn.disabled = !currentExperiment();
+    preview.replaceChildren();
+    const span = max - min;
+    built.values.forEach((v, i) => {
+      const pct = span > 0 ? ((v - min) / span) * 100 : 50;
+      const tick = document.createElement("div");
+      tick.className = "tick";
+      tick.style.left = `${pct}%`;
+      tick.title = `${param} = ${v}`;
+      preview.append(tick);
+      const showLabel = built.values.length <= 10 || i % Math.ceil(built.values.length / 10) === 0;
+      if (showLabel) {
+        const label = document.createElement("div");
+        label.className = "tick-label";
+        label.style.left = `${pct}%`;
+        label.textContent = shown[i];
+        preview.append(label);
+      }
+    });
+  }
+
+  el<HTMLSelectElement>("sweep-param").addEventListener("change", () => {
+    const param = el<HTMLSelectElement>("sweep-param").value;
+    const defaults = SWEEP_PARAM_DEFAULTS[param];
+    if (defaults) {
+      el<HTMLInputElement>("sweep-min").value = String(defaults.min);
+      el<HTMLInputElement>("sweep-max").value = String(defaults.max);
+      const stepInput = el<HTMLInputElement>("sweep-step");
+      stepInput.value = String(defaults.step);
+      stepInput.step = String(defaults.step);
+    }
+    updateSweepPreview();
+  });
+  for (const id of ["sweep-min", "sweep-max", "sweep-step", "sweep-trials"]) {
+    el<HTMLInputElement>(id).addEventListener("input", updateSweepPreview);
+  }
+  updateSweepPreview();
+
   el<HTMLButtonElement>("run-sweep-btn").addEventListener("click", async () => {
     const id = guard();
     if (!id) return;
-    const param = el<HTMLSelectElement>("sweep-param").value;
-    const values = el<HTMLInputElement>("sweep-values").value
-      .split(",")
-      .map((s) => Number(s.trim()))
-      .filter((n) => Number.isFinite(n));
-    if (values.length === 0) {
-      jobStatus.textContent = "sweep needs at least one numeric value";
+    const { param, trials } = readSweepRange();
+    if (sweepValues.length === 0) {
+      setExpFeedback("error", "Sweep range is invalid — fix min/max/step (see preview under the sweep row).");
       return;
     }
-    const trials = Math.max(1, Number(el<HTMLInputElement>("sweep-trials").value) || 1);
-    startJob(await api.sweep(id, { param, values, trialsPerSetting: trials, settings: jobSettings() }));
+    setExpFeedback(
+      "info",
+      `Sweep ${param} over [${sweepValues.join(", ")}] × ${trials} trial(s) = ${sweepValues.length * trials} runs started — progress below.`,
+    );
+    startJob(await api.sweep(id, { param, values: sweepValues, trialsPerSetting: trials, settings: jobSettings() }));
   });
   el<HTMLButtonElement>("variant-add-btn").addEventListener("click", () => {
     const append = el<HTMLInputElement>("variant-append").value.trim();

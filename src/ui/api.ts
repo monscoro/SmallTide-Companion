@@ -42,6 +42,7 @@ export const api = {
   compareRuns: (a: string, b: string) =>
     sendJson<Record<string, unknown>>(`/api/runs/${a}/compare`, "POST", { withRunId: b }),
   getJob: (id: string) => getJson<Record<string, unknown>>(`/api/jobs/${id}`),
+  cancelJob: (id: string) => sendJson<Record<string, unknown>>(`/api/jobs/${id}/cancel`, "POST", {}),
   baseline: (expId: string) => sendJson<Record<string, unknown>>(`/api/experiments/${expId}/baseline`, "POST", {}),
   repeat: (expId: string, body: Record<string, unknown>) =>
     sendJson<Record<string, unknown>>(`/api/experiments/${expId}/repeat`, "POST", body),
