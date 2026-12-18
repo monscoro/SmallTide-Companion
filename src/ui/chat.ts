@@ -78,6 +78,7 @@ export function initChat(state: CompanionState, callbacks: ChatCallbacks): void 
     state.messages.push(userMsg);
     renderMessage(userMsg);
     promptEl.value = "";
+    state.events.emit("chat.updated", {});
 
     const assistant: UiChatMessage = { role: "assistant", content: "", reasoning: "" };
     state.messages.push(assistant);

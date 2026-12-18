@@ -63,11 +63,91 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     if (has) exportLink.href = `/api/experiments/${state.selectedExperimentId}/export`;
     // Sweep button enablement also depends on a valid range (see builder).
     updateSweepPreview();
+    // Workflow stepper + run-card availability follow the selection.
+    renderStepper();
+    for (const card of document.querySelectorAll<HTMLElement>(".run-mode")) {
+      card.classList.toggle("unavailable", !has);
+    }
+  }
+
+  // ---- workflow stepper: Compose → Freeze → Run → Inspect ----
+  type StepId = "compose" | "freeze" | "run" | "inspect";
+  const STEP_ORDER: StepId[] = ["compose", "freeze", "run", "inspect"];
+
+  function renderStepper(): void {
+    const draft = el<HTMLTextAreaElement>("prompt-input").value.trim();
+    const exp = currentExperiment();
+    const runCount = exp?.runs.length ?? 0;
+    const done: Record<StepId, boolean> = {
+      compose: draft.length > 0 || state.messages.some((m) => m.role === "user"),
+      freeze: Boolean(exp),
+      run: runCount > 0,
+      inspect: runCount >= 2,
+    };
+    const frontier = STEP_ORDER.findIndex((s) => !done[s]);
+    STEP_ORDER.forEach((id, i) => {
+      const cls = frontier === -1 || i < frontier ? "done" : i === frontier ? "current" : "pending";
+      const btn = el(`step-${id}`);
+      btn.classList.toggle("done", cls === "done");
+      btn.classList.toggle("current", cls === "current");
+      if (cls === "current") btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+    });
+    const hints: Record<StepId, string> = {
+      compose: "type a prompt in the chat (sending is optional)",
+      freeze: "title the chat and freeze it into an experiment",
+      run: "experiment frozen — start with Baseline, then Repeat / Sweep / Variants",
+      inspect: `${runCount} run${runCount === 1 ? "" : "s"} recorded — replay one, or pick two to compare`,
+    };
+    el("step-next-hint").textContent =
+      frontier === -1
+        ? "✓ workflow complete — compare runs or start new runs any time"
+        : `Next: ${hints[STEP_ORDER[frontier]]}`;
+  }
+
+  for (const id of STEP_ORDER) {
+    el(`step-${id}`).addEventListener("click", () => {
+      const target = el<HTMLElement>(`step-${id}`).dataset.target ?? "";
+      document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
+  // ---- inspect tabs: Runs / Replay / Compare ----
+  type InspectTab = "runs" | "replay" | "compare";
+  const INSPECT_TABS: InspectTab[] = ["runs", "replay", "compare"];
+  function switchInspect(tab: InspectTab): void {
+    for (const t of INSPECT_TABS) {
+      el(`inspect-tab-${t}`).classList.toggle("active", t === tab);
+      el(`inspect-pane-${t}`).hidden = t !== tab;
+    }
+  }
+  for (const t of INSPECT_TABS) {
+    el(`inspect-tab-${t}`).addEventListener("click", () => switchInspect(t));
+  }
+
+  // ---- run mode cards: click a card head to open its options (one at a time) ----
+  const runModeCards = [...document.querySelectorAll<HTMLElement>(".run-mode")];
+  for (const card of runModeCards) {
+    const toggle = card.querySelector<HTMLButtonElement>(".run-mode-toggle");
+    const body = card.querySelector<HTMLElement>(".run-mode-body");
+    if (!toggle || !body) continue;
+    toggle.addEventListener("click", () => {
+      const willOpen = body.hidden;
+      for (const other of runModeCards) {
+        other.querySelector<HTMLElement>(".run-mode-body")?.setAttribute("hidden", "");
+        other.querySelector<HTMLButtonElement>(".run-mode-toggle")?.setAttribute("aria-expanded", "false");
+      }
+      if (willOpen) {
+        body.removeAttribute("hidden");
+        toggle.setAttribute("aria-expanded", "true");
+      }
+    });
   }
 
   function renderVariantList(): void {
     el("variant-list").textContent =
       variants.length > 0 ? `variants: ${variants.map((v) => v.label).join(", ")}` : "";
+    el("badge-variants").textContent = `${variants.length} run${variants.length === 1 ? "" : "s"}`;
     el<HTMLButtonElement>("run-variants-btn").disabled =
       !currentExperiment() || variants.length === 0;
   }
@@ -76,6 +156,9 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     const exp = currentExperiment();
     const table = el<HTMLTableElement>("runs-table");
     table.replaceChildren();
+    el("inspect-tab-runs").textContent = exp ? `Runs (${exp.runs.length})` : "Runs";
+    el("inspect-tab-compare").title =
+      exp && exp.runs.length >= 2 ? "Pick two runs — A renders left, B right" : "Needs at least two runs";
     const compareA = el<HTMLSelectElement>("compare-a");
     const compareB = el<HTMLSelectElement>("compare-b");
     compareA.replaceChildren();
@@ -135,6 +218,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
 
   async function showRunDetail(runId: string): Promise<void> {
     state.select({ runId, experimentId: state.selectedExperimentId });
+    switchInspect("replay");
     const detail = el("run-detail");
     try {
       const replay = await api.replayRun(runId);
@@ -201,6 +285,10 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       state.selectedExperimentId = undefined;
       state.select({});
     }
+    const selected = currentExperiment();
+    el("exp-meta").textContent = selected
+      ? `created ${selected.createdAt.replace("T", " ").slice(0, 16)} · ${selected.runs.length} run${selected.runs.length === 1 ? "" : "s"}`
+      : "no experiment selected";
     syncButtons();
     renderRuns();
     renderVariantList();
@@ -291,6 +379,7 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
 
   function startJob(job: AnyRecord): void {
     currentJobId = String(job.id);
+    switchInspect("runs"); // watch the runs table fill up live
     const kindLabel = JOB_KIND_LABELS[String(job.kind)] ?? String(job.kind);
     setExpFeedback("info", `${kindLabel} started — ${String(job.total)} run(s) queued. Progress appears here and in the runs table.`);
     jobStatus.textContent = `${kindLabel} started…`;
@@ -323,6 +412,9 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     const info = el("exp-baseline-info");
     const active = state.experimentBaseline;
     row.hidden = !active;
+    el("run-settings-source").textContent = active
+      ? `Repeat / Sweep / Variants use preset “${active.name}”`
+      : "Repeat / Sweep / Variants use the Generation controls";
     if (active) {
       info.textContent =
         `Experiment default settings: “${active.name}” — used as freeze baseline and for repeat/sweep/variant jobs, independent of Generation-control tweaks.`;
@@ -547,6 +639,14 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
     if (!id) return;
     startJob(await api.baseline(id));
   });
+  const repeatCountInput = el<HTMLInputElement>("repeat-count");
+  const updateRepeatBadge = (): void => {
+    const n = Math.max(1, Math.floor(Number(repeatCountInput.value) || 1));
+    el("badge-repeat").textContent = `${n} run${n === 1 ? "" : "s"}`;
+  };
+  repeatCountInput.addEventListener("input", updateRepeatBadge);
+  updateRepeatBadge();
+
   el<HTMLButtonElement>("run-repeat-btn").addEventListener("click", async () => {
     const id = guard();
     if (!id) return;
@@ -580,10 +680,12 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
       text.textContent = built.error;
       text.style.color = "var(--danger)";
       btn.disabled = true;
+      el("badge-sweep").textContent = "invalid range";
       return;
     }
     sweepValues = built.values;
     text.style.color = "";
+    el("badge-sweep").textContent = `${built.values.length * trials} run${built.values.length * trials === 1 ? "" : "s"}`;
     const shown = built.values.map((v) => (integer ? String(v) : String(Math.round(v * 1000) / 1000)));
     text.textContent =
       `${param}: ${built.values.length} value(s) [${shown.join(", ")}] × ${trials} trial(s) = ${built.values.length * trials} runs` +
@@ -811,6 +913,10 @@ export function initExperiments(state: CompanionState): { refreshExperiments: ()
   state.events.on("run.completed", () => {
     void refreshExperiments();
   });
+
+  // Stepper reacts to typing a draft and to sent chat messages (typed event).
+  el<HTMLTextAreaElement>("prompt-input").addEventListener("input", renderStepper);
+  state.events.on("chat.updated", () => renderStepper());
 
   void refreshExperiments();
   return { refreshExperiments };

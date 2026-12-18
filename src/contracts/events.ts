@@ -2,6 +2,7 @@
  *  other's DOM; they subscribe to typed events / shared selection state. */
 
 export type WorkspaceEventName =
+  | "chat.updated"
   | "run.started"
   | "run.completed"
   | "run.selected"

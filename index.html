@@ -169,6 +169,24 @@
           </div>
         </aside>
         <div class="experiments-main">
+        <nav id="workflow-stepper" class="workflow-stepper" aria-label="Experiment workflow">
+          <button type="button" class="step" id="step-compose" data-target="chat-panel" title="Write a prompt in the chat — sending is optional, a draft counts">
+            <span class="step-dot">1</span><span class="step-name">Compose</span>
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step" id="step-freeze" data-target="freeze-stage" title="Freeze the chat into an immutable experiment (input + baseline settings)">
+            <span class="step-dot">2</span><span class="step-name">Freeze</span>
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step" id="step-run" data-target="run-modes" title="Run baseline / repeat / sweep / prompt variants">
+            <span class="step-dot">3</span><span class="step-name">Run</span>
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step" id="step-inspect" data-target="inspect-stage" title="Replay recordings and compare runs">
+            <span class="step-dot">4</span><span class="step-name">Inspect</span>
+          </button>
+          <span id="step-next-hint" class="hint step-hint"></span>
+        </nav>
         <section class="inner-panel" id="controls-panel">
           <div class="panel-head">
             <h3>Generation controls <span class="hint">per-request, capability-gated — used by chat and experiments</span></h3>
@@ -190,44 +208,100 @@
           <span id="exp-baseline-info" class="status-text"></span>
           <button id="exp-baseline-clear" type="button">Clear experiment preset</button>
         </div>
-        <div class="row">
-          <input id="exp-title" type="text" placeholder="Experiment title" size="28" />
-          <button id="exp-freeze-btn" type="button">Freeze current chat as experiment</button>
-          <select id="exp-select"><option value="">— no experiment selected —</option></select>
-          <a id="exp-export-link" href="#" hidden>Export JSON</a>
-          <button id="exp-delete-btn" type="button" disabled>Delete experiment</button>
-        </div>
+        <section class="inner-panel stage" id="freeze-stage">
+          <div class="panel-head">
+            <h3>2 · Freeze <span class="hint">chat → immutable experiment: input and baseline settings are frozen at this moment</span></h3>
+          </div>
+          <div class="row">
+            <input id="exp-title" type="text" placeholder="Experiment title" size="28" />
+            <button id="exp-freeze-btn" type="button" class="primary">Freeze current chat as experiment</button>
+            <select id="exp-select" aria-label="Selected experiment"><option value="">— no experiment selected —</option></select>
+            <span id="exp-meta" class="status-text"></span>
+            <a id="exp-export-link" href="#" hidden>Export JSON</a>
+            <button id="exp-delete-btn" type="button" disabled>Delete experiment</button>
+          </div>
+        </section>
         <div id="exp-feedback" class="exp-feedback" role="status" aria-live="polite" hidden></div>
-        <div class="row">
-          <button id="run-baseline-btn" type="button" disabled>Run baseline</button>
-          <label>Repeat ×<input id="repeat-count" type="number" value="3" min="1" max="25" size="3" /></label>
-          <button id="run-repeat-btn" type="button" disabled>Repeat</button>
-          <label>Sweep
-            <select id="sweep-param">
-              <option value="temperature">temperature</option>
-              <option value="topP">top_p</option>
-              <option value="topK">top_k</option>
-              <option value="thinkingTemperature">thinking_temperature</option>
-              <option value="reasoningBudget">reasoning_budget</option>
-            </select>
-          </label>
-          <label>min <input id="sweep-min" type="number" step="0.1" value="0" size="7" /></label>
-          <label>max <input id="sweep-max" type="number" step="0.1" value="1.2" size="7" /></label>
-          <label>step <input id="sweep-step" type="number" step="0.1" value="0.3" size="7" /></label>
-          <label>trials <input id="sweep-trials" type="number" value="2" min="1" max="10" size="3" /></label>
-          <button id="run-sweep-btn" type="button" disabled>Sweep</button>
-        </div>
-        <div id="sweep-preview-wrap">
-          <div id="sweep-preview" class="sweep-preview" aria-hidden="true"></div>
-          <div id="sweep-preview-text" class="status-text"></div>
-        </div>
-        <div class="row">
-          <input id="variant-append" type="text" size="42" placeholder="Prompt variant: text appended to last user message" />
-          <input id="variant-label" type="text" size="16" placeholder="variant label" />
-          <button id="variant-add-btn" type="button" disabled>Add variant</button>
-          <button id="run-variants-btn" type="button" disabled>Run variants</button>
-          <span id="variant-list" class="status-text"></span>
-        </div>
+        <section class="stage" id="run-modes">
+          <div class="stage-head">
+            <h3>3 · Run <span class="hint">each run records input + settings + telemetry into the selected experiment</span></h3>
+            <span id="run-settings-source" class="status-text"></span>
+          </div>
+          <div class="run-modes">
+            <div class="run-mode" data-mode="baseline">
+              <button type="button" class="run-mode-toggle" aria-expanded="false">
+                <span class="run-mode-icon" aria-hidden="true">▶</span>
+                <span class="run-mode-title">Baseline</span>
+                <span class="run-mode-badge" id="badge-baseline">1 run</span>
+              </button>
+              <p class="run-mode-desc">Exact re-run of the frozen input with the frozen baseline settings — the honest repetition.</p>
+              <div class="run-mode-body" hidden>
+                <p class="hint">Uses the settings stored at freeze time, independent of later Generation-control tweaks. Existing runs are replayed, never re-generated.</p>
+              </div>
+              <div class="run-mode-foot"><button id="run-baseline-btn" type="button" class="primary" disabled>Run baseline</button></div>
+            </div>
+            <div class="run-mode" data-mode="repeat">
+              <button type="button" class="run-mode-toggle" aria-expanded="false">
+                <span class="run-mode-icon" aria-hidden="true">🔁</span>
+                <span class="run-mode-title">Repeat</span>
+                <span class="run-mode-badge" id="badge-repeat">3 runs</span>
+              </button>
+              <p class="run-mode-desc">Same input &amp; settings, N fresh runs — makes sampling variance visible.</p>
+              <div class="run-mode-body" hidden>
+                <label class="row">Repeat × <input id="repeat-count" type="number" value="3" min="1" max="25" size="3" /></label>
+                <p class="hint">Settings are read at click time (experiment preset if set, otherwise the Generation controls).</p>
+              </div>
+              <div class="run-mode-foot"><button id="run-repeat-btn" type="button" class="primary" disabled>Run repeat</button></div>
+            </div>
+            <div class="run-mode" data-mode="sweep">
+              <button type="button" class="run-mode-toggle" aria-expanded="false">
+                <span class="run-mode-icon" aria-hidden="true">📊</span>
+                <span class="run-mode-title">Sweep</span>
+                <span class="run-mode-badge" id="badge-sweep">—</span>
+              </button>
+              <p class="run-mode-desc">Vary one parameter over a range with a step size — e.g. temperature 0 → 1.2, step 0.3.</p>
+              <div class="run-mode-body" hidden>
+                <label>Parameter
+                  <select id="sweep-param">
+                    <option value="temperature">temperature</option>
+                    <option value="topP">top_p</option>
+                    <option value="topK">top_k</option>
+                    <option value="thinkingTemperature">thinking_temperature</option>
+                    <option value="reasoningBudget">reasoning_budget</option>
+                  </select>
+                </label>
+                <div class="row">
+                  <label>min <input id="sweep-min" type="number" step="0.1" value="0" size="7" /></label>
+                  <label>max <input id="sweep-max" type="number" step="0.1" value="1.2" size="7" /></label>
+                  <label>step <input id="sweep-step" type="number" step="0.1" value="0.3" size="7" /></label>
+                  <label>trials <input id="sweep-trials" type="number" value="2" min="1" max="10" size="3" /></label>
+                </div>
+                <div id="sweep-preview-wrap">
+                  <div id="sweep-preview" class="sweep-preview" aria-hidden="true"></div>
+                  <div id="sweep-preview-text" class="status-text"></div>
+                </div>
+              </div>
+              <div class="run-mode-foot"><button id="run-sweep-btn" type="button" class="primary" disabled>Start sweep</button></div>
+            </div>
+            <div class="run-mode" data-mode="variants">
+              <button type="button" class="run-mode-toggle" aria-expanded="false">
+                <span class="run-mode-icon" aria-hidden="true">✏</span>
+                <span class="run-mode-title">Prompt variants</span>
+                <span class="run-mode-badge" id="badge-variants">0 runs</span>
+              </button>
+              <p class="run-mode-desc">Append text to the last user message and run every variant against the same base.</p>
+              <div class="run-mode-body" hidden>
+                <div class="row">
+                  <input id="variant-append" type="text" size="30" placeholder="text appended to last user message" />
+                  <input id="variant-label" type="text" size="12" placeholder="variant label" />
+                  <button id="variant-add-btn" type="button" disabled>Add variant</button>
+                </div>
+                <span id="variant-list" class="status-text"></span>
+              </div>
+              <div class="run-mode-foot"><button id="run-variants-btn" type="button" class="primary" disabled>Run variants</button></div>
+            </div>
+          </div>
+        </section>
         <div id="job-progress" class="job-progress" hidden>
           <div class="row">
             <strong id="job-progress-title">Job</strong>
@@ -238,18 +312,35 @@
           <div id="job-progress-runs" class="row"></div>
         </div>
         <div id="job-status" class="status-text"></div>
-        <div id="runs-table-wrap"><table id="runs-table" class="runs-table"></table></div>
-        <div id="run-detail" class="run-detail"><p class="hint">Select a run to replay its recording. Replay never triggers inference.</p></div>
-        <div class="row">
-          <label>Compare
-            <select id="compare-a"></select>
-          </label>
-          <label>vs.
-            <select id="compare-b"></select>
-          </label>
-          <button id="compare-btn" type="button" disabled>Compare runs</button>
-        </div>
-        <div id="compare-result"></div>
+        <section class="inner-panel stage" id="inspect-stage">
+          <div class="panel-head">
+            <h3>4 · Inspect <span class="hint">replay reads the recording — it never triggers inference</span></h3>
+            <div class="tabs" role="tablist" aria-label="Inspect view">
+              <button id="inspect-tab-runs" type="button" class="tab active">Runs</button>
+              <button id="inspect-tab-replay" type="button" class="tab">Replay</button>
+              <button id="inspect-tab-compare" type="button" class="tab" title="Needs at least two runs">Compare</button>
+            </div>
+          </div>
+          <div id="inspect-pane-runs">
+            <div id="runs-table-wrap"><table id="runs-table" class="runs-table"></table></div>
+          </div>
+          <div id="inspect-pane-replay" hidden>
+            <div id="run-detail" class="run-detail"><p class="hint">Select a run (table or progress chip) to replay its recording. Replay never triggers inference.</p></div>
+          </div>
+          <div id="inspect-pane-compare" hidden>
+            <div class="row">
+              <label>Compare
+                <select id="compare-a"></select>
+              </label>
+              <label>vs.
+                <select id="compare-b"></select>
+              </label>
+              <button id="compare-btn" type="button" disabled>Compare runs</button>
+              <span class="hint">A renders left, B right — synchronized scrolling + word diff</span>
+            </div>
+            <div id="compare-result"></div>
+          </div>
+        </section>
         </div>
         </div>
       </section>
